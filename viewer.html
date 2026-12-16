@@ -14,7 +14,7 @@
     header h1 { margin: 0; font-size: 15px; }
     #eventMeta { font-size: 12px; color: #cfd8dc; margin-top: 2px; }
     .toolbar { background: #fff; border-bottom: 1px solid #cfd8dc; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    select, button, input[type="text"], input[type="password"] { font-size: 13px; padding: 5px 10px; border: 1px solid #b0bec5; border-radius: 4px; background: #fff; }
+    select, button, input[type="text"], input[type="password"], input[type="number"] { font-size: 13px; padding: 5px 10px; border: 1px solid #b0bec5; border-radius: 4px; background: #fff; }
     button { cursor: pointer; background: #1976d2; color: #fff; border: none; font-weight: 500; }
     button:hover { opacity: 0.9; }
     button.secondary { background: #546e7a; }
@@ -54,7 +54,7 @@
     .auth-body button { width: 100%; padding: 8px; }
     #authErr { color: #c62828; font-size: 12px; margin-top: 8px; min-height: 16px; }
 
-    /* モーダル */
+    /* モーダル共通 */
     .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
     .modal-bg.open { display: flex; }
     .modal { background: #fff; border-radius: 8px; width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto; padding: 16px 20px; }
@@ -66,7 +66,7 @@
     .mact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     #loadingBar { display: none; background: #e3f2fd; color: #0d47a1; padding: 6px 16px; font-size: 12px; border-bottom: 1px solid #90caf9; }
 
-    /* 双方向入力テーブル */
+    /* 双方向入力テーブル & コース編集テーブル */
     .input-table-wrap { max-height: 46vh; overflow-y: auto; border: 1px solid #cfd8dc; border-radius: 4px; }
     table.input-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     table.input-table th { position: sticky; top: 0; z-index: 2; background: #eceff1; color: #37474f; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #b0bec5; text-align: center; }
@@ -80,6 +80,7 @@
     .input-err { border-color: #d32f2f !important; background: #ffebee !important; }
     .inv-chk { transform: scale(1.15); cursor: pointer; }
     .modal-hint { font-size: 11px; color: #607d8b; margin-top: 6px; line-height: 1.5; }
+    .ce-inp { width: 100%; padding: 4px 6px; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -123,6 +124,7 @@
     <option value="">保存済みの大会を選択</option>
   </select>
   <select id="classSelect" disabled><option value="">クラスを選択</option></select>
+  <button type="button" id="editCoursesBtn" class="secondary" disabled>コース編集</button>
   <button type="button" id="addManualBtn" disabled>＋ 手動ラップ追加</button>
   <button type="button" id="saveDriveCsvBtn" class="upload-btn" disabled>Driveへアップロード</button>
 </div>
@@ -176,14 +178,47 @@
   </div>
 </div>
 
+<!-- コース編集モーダル -->
+<div class="modal-bg" id="courseModal">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 style="margin:0;">コース情報の編集・追加</h2>
+      <button type="button" id="addCourseRowBtn" class="secondary" style="padding:4px 10px; font-size:12px;">＋ コースを追加</button>
+    </div>
+
+    <div class="input-table-wrap">
+      <table class="input-table">
+        <thead>
+          <tr>
+            <th>コース名（必須）</th>
+            <th style="width:95px;">距離 (m)</th>
+            <th style="width:95px;">登距離 (m)</th>
+            <th style="width:95px;">レッグ数</th>
+            <th style="width:60px;">削除</th>
+          </tr>
+        </thead>
+        <tbody id="courseEditBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-hint" id="courseEditHint"></div>
+
+    <div class="mact">
+      <button type="button" class="secondary" id="closeCourseModalBtn">キャンセル</button>
+      <button type="button" id="saveCoursesBtn">変更を保存</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   const GAS_URL = "https://script.google.com/macros/s/AKfycbzRCmZfijDbWq2SDVqwOl82cEILPEAYpodDdP9jPKwUcOyXHB9x5SkcYKG8FFLMAt8mPw/exec";
 
   const state = {
     authKey: sessionStorage.getItem("lc_auth_key") || "",
+    role: "user",
     events: [],
     currentEventId: null,
+    rawXmlText: "",
     event: null,
     classes: [],
     selectedIdx: 0,
@@ -215,7 +250,8 @@
     $("authErr").textContent = "認証中...";
     state.authKey = key.trim();
     try {
-      await apiPost({ action: "verify" });
+      const res = await apiPost({ action: "verify" });
+      state.role = res.role || "user";
       sessionStorage.setItem("lc_auth_key", state.authKey);
       $("authOverlay").style.display = "none";
       $("authErr").textContent = "";
@@ -260,6 +296,7 @@
     try {
       const res = await apiPost({ action: "getEventData", event_id: eventId });
       state.currentEventId = eventId;
+      state.rawXmlText = res.xml_text;
       parseLxm(res.xml_text, res.manual_laps || []);
     } catch (err) {
       showError("データ取得エラー: " + err.message);
@@ -291,11 +328,10 @@
   }
   const legLbl = (i, n) => i === 0 ? "△→1" : (i === n - 1 ? `${i}→◎` : `${i}→${i + 1}`);
   const spLbl = (i, n) => i === n - 1 ? "→◎" : `→${i + 1}`;
-  const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
   function buildRunnerFromRaw(uid, name, club, rawLaps, legCount) {
     const paddedRaw = Array.from({ length: legCount }, (_, i) => rawLaps[i] === undefined ? null : rawLaps[i]);
-    // 計算用 laps は正の値のみ（負＝不正レッグ、null＝未通過は null として計算から除外）
     const laps = paddedRaw.map((v) => (v != null && v > 0) ? v : null);
     const hasMissOrInvalid = paddedRaw.some((v) => v == null || v <= 0);
     const resSec = hasMissOrInvalid ? null : laps.reduce((a, b) => a + b, 0);
@@ -351,7 +387,6 @@
       classManuals.forEach((m) => {
         if ((m.laps || []).length > maxLeg) maxLeg = m.laps.length;
       });
-
       classManuals.forEach((m) => {
         const raw = (m.laps || []).map((v) => (v == null ? null : Number(v)));
         runners.push(buildRunnerFromRaw(m.lap_id, m.name, m.club, raw, maxLeg));
@@ -374,10 +409,13 @@
     $("eventMeta").textContent = [state.event.terrain, state.event.date].filter(Boolean).join(" / ");
     $("classSelect").innerHTML = state.classes.map((c, i) => `<option value="${i}">${esc(c.name)} (${c.runners.length}人)</option>`).join("");
     $("classSelect").disabled = false;
-    $("addManualBtn").disabled = false;
-    $("saveDriveCsvBtn").disabled = false;
-    state.selectedIdx = 0;
-    renderClass(0);
+    $("editCoursesBtn").disabled = false;
+    $("addManualBtn").disabled = state.classes.length === 0;
+    $("saveDriveCsvBtn").disabled = state.classes.length === 0;
+    state.selectedIdx = Math.min(state.selectedIdx, Math.max(0, state.classes.length - 1));
+    $("classSelect").value = String(state.selectedIdx);
+    if (state.classes.length > 0) renderClass(state.selectedIdx);
+    else $("tableWrap").innerHTML = `<div style="padding: 36px; text-align: center; color: #78909c;">コースがありません。「コース編集」から追加してください。</div>`;
   }
 
   function calcMetrics(baseRunners, evalRunners, legCount) {
@@ -515,7 +553,6 @@
     h += "</table>";
     $("tableWrap").innerHTML = h;
 
-    // 手動ラップ削除
     $("tableWrap").querySelectorAll("button[data-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!confirm("この手動ラップをサーバーから削除しますか？")) return;
@@ -533,7 +570,6 @@
       });
     });
 
-    // 手動ラップ修正
     $("tableWrap").querySelectorAll("button[data-edit]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const lapId = btn.getAttribute("data-edit");
@@ -543,6 +579,139 @@
       });
     });
   }
+
+  // --- コース編集モーダル ---
+  function appendCourseEditRow(opts) {
+    const isAdmin = state.role === "admin";
+    const isExisting = opts.origIdx !== null;
+    const canDelete = !isExisting || isAdmin;
+    const tr = document.createElement("tr");
+    tr.dataset.origIdx = isExisting ? String(opts.origIdx) : "";
+    tr.dataset.origName = opts.name || "";
+    tr.innerHTML = `
+      <td><input type="text" class="ce-inp ce-name" value="${esc(opts.name)}" placeholder="例: L / M / S" /></td>
+      <td><input type="number" class="ce-inp ce-len" value="${esc(opts.length)}" min="0" placeholder="m" /></td>
+      <td><input type="number" class="ce-inp ce-climb" value="${esc(opts.climb)}" min="0" placeholder="m" /></td>
+      <td><input type="number" class="ce-inp ce-legs" value="${esc(opts.legs)}" min="2" placeholder="2以上" /></td>
+      <td>${canDelete ? `<button type="button" class="danger ce-del" style="padding:4px 8px;">×</button>` : `<span style="color:#b0bec5;" title="削除は管理者のみ">—</span>`}</td>
+    `;
+    const delBtn = tr.querySelector(".ce-del");
+    if (delBtn) {
+      delBtn.addEventListener("click", () => {
+        if ($("courseEditBody").children.length <= 1) return alert("コースは最低1つ必要です。");
+        if (isExisting && !confirm(`コース「${opts.name}」を削除しますか？\n※このコースに登録されているラップデータも削除されます。`)) return;
+        tr.remove();
+      });
+    }
+    $("courseEditBody").appendChild(tr);
+  }
+
+  $("editCoursesBtn").addEventListener("click", () => {
+    $("courseEditBody").innerHTML = "";
+    state.classes.forEach((c, idx) => {
+      appendCourseEditRow({
+        origIdx: idx,
+        name: c.name,
+        length: c.length,
+        climb: c.climb,
+        legs: c.legCount || (c.controls > 0 ? c.controls + 1 : "")
+      });
+    });
+    $("courseEditHint").innerHTML = state.role === "admin"
+      ? "・コース名を変更すると、紐づく手動ラップのクラス名も自動で更新されます。<br>・管理者権限でログイン中のため、既存コースの削除も可能です。"
+      : "・コース情報の修正と新規コースの追加が可能です。<br>・既存コースの削除は管理者（admin）権限のみ実行できます。";
+    $("courseModal").classList.add("open");
+  });
+
+  $("addCourseRowBtn").addEventListener("click", () => {
+    appendCourseEditRow({ origIdx: null, name: "", length: "", climb: "", legs: "" });
+  });
+
+  $("closeCourseModalBtn").addEventListener("click", () => $("courseModal").classList.remove("open"));
+
+  $("saveCoursesBtn").addEventListener("click", async () => {
+    const rows = Array.from($("courseEditBody").querySelectorAll("tr"));
+    if (rows.length === 0) return alert("コースは最低1つ必要です。");
+
+    const edited = [];
+    const seenNames = new Set();
+    for (let i = 0; i < rows.length; i++) {
+      const origIdx = rows[i].dataset.origIdx === "" ? null : Number(rows[i].dataset.origIdx);
+      const origName = rows[i].dataset.origName || "";
+      const name = rows[i].querySelector(".ce-name").value.trim();
+      const length = rows[i].querySelector(".ce-len").value.trim();
+      const climb = rows[i].querySelector(".ce-climb").value.trim();
+      const legs = Number(rows[i].querySelector(".ce-legs").value);
+
+      if (!name) return alert(`${i + 1}行目のコース名を入力してください。`);
+      if (seenNames.has(name)) return alert(`コース名「${name}」が重複しています。`);
+      seenNames.add(name);
+      if (!legs || legs < 2) return alert(`${i + 1}行目のレッグ数は2以上の数値を入力してください。`);
+
+      edited.push({ origIdx, origName, name, length, climb, controls: legs - 1 });
+    }
+
+    // 既存XMLをパースして <classes> 内を更新（既存ランナー要素は保持）
+    let cleaned = state.rawXmlText.replace(/^\uFEFF/, "").trim();
+    let doc = new DOMParser().parseFromString(cleaned, "application/xml");
+    if (doc.querySelector("parsererror")) {
+      cleaned = cleaned.replace(/&(?!amp;|lt;|gt;|quot;|apos;|#)/g, "&amp;");
+      doc = new DOMParser().parseFromString(cleaned, "application/xml");
+    }
+    const classesEl = doc.querySelector("classes");
+    if (!classesEl) return alert("XML内に <classes> 要素が見つかりません。");
+
+    const origEls = Array.from(classesEl.querySelectorAll(":scope > class"));
+    const keptOrigIndices = new Set(edited.filter(e => e.origIdx !== null).map(e => e.origIdx));
+
+    const deletedClasses = [];
+    origEls.forEach((el, idx) => {
+      if (!keptOrigIndices.has(idx)) {
+        deletedClasses.push(el.getAttribute("name") || "");
+      }
+    });
+
+    const renames = [];
+    const newClassEls = edited.map((item, idx) => {
+      let el;
+      if (item.origIdx !== null && origEls[item.origIdx]) {
+        el = origEls[item.origIdx];
+        if (item.origName && item.origName !== item.name) {
+          renames.push({ old_name: item.origName, new_name: item.name });
+        }
+      } else {
+        el = doc.createElement("class");
+      }
+      el.setAttribute("name", item.name);
+      el.setAttribute("length", item.length);
+      el.setAttribute("climb", item.climb);
+      el.setAttribute("controls", String(item.controls));
+      el.setAttribute("course", String(idx + 1));
+      if (!el.getAttribute("filename")) el.setAttribute("filename", String(idx + 1));
+      return el;
+    });
+
+    while (classesEl.firstChild) classesEl.removeChild(classesEl.firstChild);
+    newClassEls.forEach(el => classesEl.appendChild(el));
+
+    const updatedXml = new XMLSerializer().serializeToString(doc);
+
+    setLoading("コース情報を保存中...");
+    try {
+      await apiPost({
+        action: "updateEventCourses",
+        event_id: state.currentEventId,
+        xml_text: updatedXml,
+        renames,
+        deleted_classes: deletedClasses
+      });
+      $("courseModal").classList.remove("open");
+      await loadEvent(state.currentEventId);
+    } catch (err) {
+      showError("コース保存エラー: " + err.message);
+      setLoading("");
+    }
+  });
 
   // --- 手動入力モーダル（双方向自動計算＋不正チェック） ---
   function getCumSecFromInputs(minInp, secInp) {
@@ -627,7 +796,6 @@
       return getCumSecFromInputs(cMinInps[idx - 1], cSecInps[idx - 1]);
     }
 
-    // ラップ欄変更 → その行以降の累積時間を再計算
     function recalcCumFrom(startIdx) {
       let prev = getPrevCum(startIdx);
       for (let i = startIdx; i < n; i++) {
@@ -644,7 +812,6 @@
       }
     }
 
-    // 累積欄変更 → その行のラップと次の行のラップを再計算
     function recalcLapAt(idx) {
       const cur = getCumSecFromInputs(cMinInps[idx], cSecInps[idx]);
       const prev = getPrevCum(idx);
@@ -669,7 +836,6 @@
         }
       }
 
-      // 次の行の累積が入力済みなら、次の行のラップも再計算
       if (idx + 1 < n) {
         const nextCur = getCumSecFromInputs(cMinInps[idx + 1], cSecInps[idx + 1]);
         cMinInps[idx + 1].classList.remove("input-err");
@@ -687,7 +853,6 @@
       }
     }
 
-    // スタート時変更時の連動
     function onStartChange() {
       const firstCum = getCumSecFromInputs(cMinInps[0], cSecInps[0]);
       if (firstCum != null) {
@@ -710,7 +875,6 @@
       });
     }
 
-    // 修正時は既存データを復元
     if (editTarget) {
       for (let i = 0; i < n; i++) {
         const raw = editTarget.rawLaps[i];
@@ -727,7 +891,6 @@
       recalcCumFrom(0);
     }
 
-    // 一括反映ボタン用に参照を保持
     $("applyBulkBtn").onclick = () => {
       const toks = $("bulkInput").value.trim().split(/[\s,、\t]+/).filter(Boolean);
       lapInps.forEach((inp, i) => { if (toks[i] !== undefined) inp.value = toks[i]; });
@@ -786,7 +949,6 @@
     const lapInps = Array.from($("legsTableBody").querySelectorAll("input.lap-inp"));
     const invChks = Array.from($("legsTableBody").querySelectorAll("input.inv-chk"));
 
-    // 不正チェックが付いたレッグはマイナス値で保存
     const rawLaps = lapInps.map((inp, i) => {
       const sec = parseSec(inp.value);
       if (sec == null || sec <= 0) return null;
