@@ -71,6 +71,7 @@
   <div style="display:flex; gap:8px;">
     <button type="button" class="upload-btn" onclick="location.href='viewer.html'">＋ 解析画面 / .lxmアップロード</button>
     <button type="button" id="logoutBtn" class="secondary">ログアウト</button>
+    <button type="button" id="adminBtn" style="display:none; background:#d32f2f;" onclick="location.href='admin.html'">管理者メニュー</button>
   </div>
 </header>
 
@@ -136,6 +137,7 @@
     $("loadingBar").style.display = "block";
     try {
       const res = await apiPost({ action: "getHomeData" });
+      if (res.role === "admin") $("adminBtn").style.display = "inline-block";
       renderEvents(res.events || []);
       renderUpcoming(res.upcoming || []);
     } catch (err) {
