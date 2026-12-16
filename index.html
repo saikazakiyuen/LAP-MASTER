@@ -37,17 +37,24 @@
     .empty { color: #78909c; text-align: center; padding: 20px; }
     .error { display: none; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; padding: 8px 12px; border-radius: 4px; }
 
-    /* ログイン画面 */
-    #authOverlay { position: fixed; inset: 0; background: #263238; z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; }
-    .auth-card { background: #fff; border-radius: 8px; width: 100%; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); overflow: hidden; }
+    /* ログイン・利用申請画面 */
+    #authOverlay { position: fixed; inset: 0; background: #263238; z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .auth-card { background: #fff; border-radius: 8px; width: 100%; max-width: 390px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); overflow: hidden; }
     .auth-header { background: #1c252a; padding: 18px 20px; text-align: center; }
     .auth-header img { height: 30px; width: auto; max-width: 100%; }
     .auth-body { padding: 20px 24px 24px; }
     .auth-body h2 { margin: 0 0 6px; font-size: 16px; }
-    .auth-body p { margin: 0 0 14px; font-size: 12px; color: #546e7a; }
-    .auth-body input { width: 100%; margin-bottom: 10px; padding: 8px 10px; border: 1px solid #b0bec5; border-radius: 4px; font-size: 13px; }
+    .auth-body p { margin: 0 0 12px; font-size: 12px; color: #546e7a; }
+    .auth-body label { display: block; font-size: 12px; font-weight: 600; color: #37474f; margin-bottom: 10px; }
+    .auth-body .field-note { display: block; font-weight: normal; font-size: 11px; color: #607d8b; margin-top: 2px; }
+    .auth-body input { width: 100%; margin-top: 4px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #b0bec5; border-radius: 4px; font-size: 13px; }
     .auth-body button { width: 100%; padding: 8px; }
-    #authErr { color: #c62828; font-size: 12px; margin-top: 8px; min-height: 16px; }
+    .auth-switch { text-align: center; margin-top: 12px; font-size: 12px; }
+    .auth-switch a { color: #1976d2; text-decoration: none; cursor: pointer; }
+    .auth-switch a:hover { text-decoration: underline; }
+    .req-info { background: #f5f7fa; border: 1px solid #cfd8dc; border-radius: 4px; padding: 10px 12px; font-size: 11px; color: #455a64; line-height: 1.6; margin: 10px 0 12px; }
+    #authErr, #reqMsg { font-size: 12px; margin-top: 8px; min-height: 16px; }
+    #authErr { color: #c62828; }
 
     /* プロフィール編集モーダル */
     .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 150; align-items: center; justify-content: center; padding: 16px; }
@@ -67,11 +74,48 @@
       <img src="LAP-M@STER_logo.svg" alt="LAP-M@STER WEB" />
     </div>
     <div class="auth-body">
-      <h2>LAP-M@STER WEB（部内限定）</h2>
-      <p>登録済みのアクセスキーを入力してください。</p>
-      <input type="password" id="authKeyInput" placeholder="アクセスキー" />
-      <button type="button" id="authSubmitBtn">ログイン</button>
-      <div id="authErr"></div>
+      <!-- ログインフォーム -->
+      <div id="loginView">
+        <h2>LAP-M@STER WEB（部内限定）</h2>
+        <p>登録済みのアクセスキーを入力してください。</p>
+        <input type="password" id="authKeyInput" placeholder="アクセスキー" />
+        <button type="button" id="authSubmitBtn">ログイン</button>
+        <div id="authErr"></div>
+        <div class="auth-switch">
+          <a id="toReqLink">未登録の方はこちら</a>
+        </div>
+      </div>
+
+      <!-- 新規利用申請フォーム -->
+      <div id="reqView" style="display:none;">
+        <h2>新規利用申請</h2>
+        <label>
+          アクセスキー（必須）
+          <span class="field-note">※ログイン時に入力するものとなります</span>
+          <input type="text" id="reqKey" placeholder="希望のアクセスキー" />
+        </label>
+        <label>
+          氏名（必須）
+          <input type="text" id="reqName" placeholder="例: 鈴木 湊大" />
+        </label>
+        <label>
+          所属（任意）
+          <input type="text" id="reqClub" placeholder="例: 神大OLK" />
+        </label>
+        <div class="req-info">
+          管理者による承認後利用可能となります．<br>
+          その他のお問い合わせは<br>
+          Mail saikazakiyuen@gmail.com<br>
+          Discord minato_iz<br>
+          LINE 鈴木湊大<br>
+          までご連絡ください．
+        </div>
+        <button type="button" id="reqSubmitBtn">利用申請を送信</button>
+        <div id="reqMsg"></div>
+        <div class="auth-switch">
+          <a id="toLoginLink">ログイン画面へ戻る</a>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -105,7 +149,7 @@
 
   <section class="card">
     <div class="card-head">
-      <h2>今後の掲載予定大会・練習会</h2>
+      <h2>今後の掲載予定大会</h2>
     </div>
     <div id="upcomingArea"><div class="empty">読み込み中...</div></div>
   </section>
@@ -151,6 +195,42 @@
     return data;
   }
 
+  // ログイン ⇔ 利用申請 切り替え
+  $("toReqLink").addEventListener("click", () => {
+    $("loginView").style.display = "none";
+    $("reqView").style.display = "block";
+    $("reqMsg").textContent = "";
+  });
+  $("toLoginLink").addEventListener("click", () => {
+    $("reqView").style.display = "none";
+    $("loginView").style.display = "block";
+    $("authErr").textContent = "";
+  });
+
+  // 利用申請送信
+  $("reqSubmitBtn").addEventListener("click", async () => {
+    const user_key = $("reqKey").value.trim();
+    const name = $("reqName").value.trim();
+    const club = $("reqClub").value.trim();
+    if (!user_key) { $("reqMsg").style.color = "#c62828"; $("reqMsg").textContent = "アクセスキーを入力してください。"; return; }
+    if (!name) { $("reqMsg").style.color = "#c62828"; $("reqMsg").textContent = "氏名を入力してください。"; return; }
+
+    $("reqSubmitBtn").disabled = true;
+    $("reqMsg").style.color = "#455a64";
+    $("reqMsg").textContent = "申請を送信中...";
+    try {
+      await apiPost({ action: "requestAccess", user_key, name, club });
+      $("reqMsg").style.color = "#2e7d32";
+      $("reqMsg").textContent = "申請を受け付けました。管理者の承認をお待ちください。";
+      $("reqKey").value = ""; $("reqName").value = ""; $("reqClub").value = "";
+    } catch (err) {
+      $("reqMsg").style.color = "#c62828";
+      $("reqMsg").textContent = err.message;
+    } finally {
+      $("reqSubmitBtn").disabled = false;
+    }
+  });
+
   async function tryLogin(key) {
     $("authErr").textContent = "認証中...";
     authKey = key.trim();
@@ -165,10 +245,9 @@
     } catch (err) {
       authKey = "";
       sessionStorage.removeItem("lc_auth_key");
-      $("authOverlay").style.display = "flex"; // ★追加：認証失敗時だけログイン画面を出す
+      $("authOverlay").style.display = "flex";
       $("authErr").textContent = err.message;
     }
-
   }
 
   async function loadHome() {
@@ -233,7 +312,6 @@
     `;
   }
 
-  // プロフィール編集
   $("profileBtn").addEventListener("click", () => {
     $("pName").value = myProfile.name;
     $("pClub").value = myProfile.club;
@@ -265,14 +343,11 @@
   $("reloadBtn").addEventListener("click", loadHome);
   $("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem("lc_auth_key"); location.reload(); });
 
-    // 一番下の行を変更
-  // 変更前: if (authKey) tryLogin(authKey);
   if (authKey) {
     tryLogin(authKey);
   } else {
-    $("authOverlay").style.display = "flex"; // キーがないときだけログイン画面を表示
+    $("authOverlay").style.display = "flex";
   }
-
 })();
 </script>
 </body>
