@@ -7,10 +7,14 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Meiryo", sans-serif; background: #f5f7fa; color: #212121; font-size: 13px; }
-    header { background: #263238; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header { background: #263238; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; transition: background 0.2s; }
+    header.is-admin { background: #1b4332; }
     .header-left { display: flex; align-items: center; gap: 14px; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .site-logo { height: 26px; width: auto; display: block; }
     .header-sub { font-size: 12px; color: #cfd8dc; }
+    .welcome-text { font-size: 12px; color: #eceff1; margin-right: 4px; }
+    .admin-tag { color: #ff5252; font-weight: 700; margin-left: 2px; }
     button { cursor: pointer; background: #1976d2; color: #fff; border: none; border-radius: 4px; padding: 7px 14px; font-size: 13px; font-weight: 500; }
     button:hover { opacity: 0.9; }
     button.secondary { background: #546e7a; }
@@ -40,7 +44,6 @@
     .form-group input { width: 100%; padding: 7px 10px; border: 1px solid #b0bec5; border-radius: 4px; font-size: 13px; }
     .preview-info { font-size: 12px; color: #2e7d32; background: #e8f5e9; padding: 8px 10px; border-radius: 4px; margin-bottom: 14px; display: none; }
 
-    /* コース入力テーブル */
     .course-section { margin: 14px 0 18px; }
     .course-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .course-head span { font-size: 13px; font-weight: 700; color: #263238; }
@@ -53,12 +56,13 @@
 </head>
 <body>
 
-<header>
+<header id="pageHeader">
   <div class="header-left">
     <a href="index.html" title="トップへ戻る"><img src="LAP-M@STER_logo.svg" alt="LAP-M@STER WEB" class="site-logo" /></a>
     <span class="header-sub">大会・練習データ登録</span>
   </div>
-  <div style="display:flex; gap:8px;">
+  <div class="header-right">
+    <span id="welcomeText" class="welcome-text"></span>
     <button type="button" class="secondary" onclick="location.href='index.html'">トップへ戻る</button>
     <button type="button" class="secondary" onclick="location.href='viewer.html'">解析画面へ</button>
   </div>
@@ -74,17 +78,13 @@
     <button type="button" class="tab-btn" data-tab="manual">ファイルなしで新規作成（練習会など）</button>
   </div>
 
-  <!-- タブ1: .lxm ファイルから登録 -->
   <div id="tab-lxm" class="card active">
     <h2>.lxm ファイルをアップロードして登録</h2>
-
     <div class="drop-area" id="dropArea">
       <input type="file" id="fileInput" accept=".lxm,.xml" />
       <p>ファイルを選択するか、ここに .lxm ファイルをドラッグ＆ドロップしてください</p>
     </div>
-
     <div class="preview-info" id="previewInfo"></div>
-
     <div class="form-group">
       <label>大会／練習名（必須）</label>
       <input type="text" id="evName" placeholder="ファイル読み込みで自動入力されます" />
@@ -99,14 +99,11 @@
         <input type="text" id="evTerrain" placeholder="例: 裏砂漠・奥山砂漠2026" />
       </div>
     </div>
-
     <button type="button" id="uploadBtn" class="upload-btn" disabled>Google Drive へ登録して解析画面を開く</button>
   </div>
 
-  <!-- タブ2: ファイルなしで新規作成 -->
   <div id="tab-manual" class="card">
     <h2>大会・コースを手動で作成（.lxm なし）</h2>
-
     <div class="form-group">
       <label>大会／練習名（必須）</label>
       <input type="text" id="mEvName" placeholder="例: 六甲台キャンパストレ" />
@@ -121,7 +118,6 @@
         <input type="text" id="mEvTerrain" placeholder="例: 神戸大学六甲台キャンパス" />
       </div>
     </div>
-
     <div class="course-section">
       <div class="course-head">
         <span>コース情報</span>
@@ -141,7 +137,6 @@
       </table>
       <div class="hint">※レッグ数は「△→1」から「最終C→◎」までの区間数（コントロール数＋1）を入力してください（2以上）。</div>
     </div>
-
     <button type="button" id="createManualBtn" class="upload-btn">この内容で登録して解析画面を開く</button>
   </div>
 </div>
@@ -151,6 +146,7 @@
   const GAS_URL = "https://script.google.com/macros/s/AKfycbzRCmZfijDbWq2SDVqwOl82cEILPEAYpodDdP9jPKwUcOyXHB9x5SkcYKG8FFLMAt8mPw/exec";
   const authKey = sessionStorage.getItem("lc_auth_key") || "";
   const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
   if (!authKey) {
     alert("ログインが必要です。トップページへ戻ります。");
@@ -160,8 +156,6 @@
 
   let parsedXmlText = "";
   let selectedFileName = "";
-
-  // 今日の日付を初期値にセット
   const today = new Date();
   const ymd = `${today.getFullYear()}/${String(today.getMonth() + 1).padStart(2, "0")}/${String(today.getDate()).padStart(2, "0")}`;
   $("mEvDate").value = ymd;
@@ -173,12 +167,7 @@
   function showError(msg) { $("errorBox").textContent = msg; $("errorBox").style.display = "block"; }
   function clearError() { $("errorBox").textContent = ""; $("errorBox").style.display = "none"; }
   function escXml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&apos;");
+    return String(str || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
   }
 
   async function apiPost(payload) {
@@ -192,7 +181,14 @@
     return data;
   }
 
-  // --- タブ切り替え ---
+  // ログインユーザー情報取得＆ヘッダー表示
+  apiPost({ action: "verify" }).then(res => {
+    const dispName = res.name || authKey;
+    const isAdmin = res.role === "admin";
+    $("pageHeader").classList.toggle("is-admin", isAdmin);
+    $("welcomeText").innerHTML = `ようこそ ${esc(dispName)}さん` + (isAdmin ? `<span class="admin-tag">【管理者権限】</span>` : "");
+  }).catch(() => {});
+
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       clearError();
@@ -203,7 +199,6 @@
     });
   });
 
-  // --- タブ1: .lxm 読み込み ---
   function loadLocalFile(file) {
     if (!file) return;
     clearError();
@@ -281,7 +276,6 @@
     }
   });
 
-  // --- タブ2: コース行の動的追加・削除 ---
   function addCourseRow(name = "", length = "", climb = "", legs = "") {
     const tr = document.createElement("tr");
     tr.innerHTML = `
@@ -299,9 +293,8 @@
   }
 
   $("addCourseBtn").addEventListener("click", () => addCourseRow());
-  addCourseRow(); // 初期状態で1行表示
+  addCourseRow();
 
-  // --- タブ2: 空の .lxm を生成して登録 ---
   $("createManualBtn").addEventListener("click", async () => {
     clearError();
     const event_name = $("mEvName").value.trim();
@@ -316,37 +309,27 @@
       const length = rows[i].querySelector(".c-len").value.trim();
       const climb = rows[i].querySelector(".c-climb").value.trim();
       const legs = Number(rows[i].querySelector(".c-legs").value);
-
       if (!name) return alert(`${i + 1}行目のコース名を入力してください。`);
       if (!legs || legs < 2) return alert(`${i + 1}行目のレッグ数は2以上の数値を入力してください。`);
       courses.push({ name, length, climb, controls: legs - 1 });
     }
 
-    // LapCombat2互換の空.lxmを生成
     const classesXml = courses.map((c, idx) =>
       `<class name="${escXml(c.name)}" length="${escXml(c.length)}" climb="${escXml(c.climb)}" controls="${c.controls}" course="${idx + 1}" filename="${idx + 1}"/>`
     ).join("");
-
     const xmlText =
       `<?xml version="1.0" encoding="UTF-8"?>\n` +
       `<lapcombat version="2.26" filedate="${escXml(ymd)}" type="application/x-lapcombat2">` +
-      `<meta/>` +
-      `<event name="${escXml(event_name)}" date="${escXml(date)}" terrain="${escXml(terrain)}"/>` +
-      `<classes>${classesXml}</classes>` +
-      `</lapcombat>`;
-
-    const fileName = `${date.replace(/\//g, "") || "manual"}_${event_name}.lxm`;
+      `<meta/><event name="${escXml(event_name)}" date="${escXml(date)}" terrain="${escXml(terrain)}"/>` +
+      `<classes>${classesXml}</classes></lapcombat>`;
 
     $("createManualBtn").disabled = true;
     setLoading(`「${event_name}」を登録中...`);
     try {
       const res = await apiPost({
         action: "uploadLxm",
-        file_name: fileName,
-        event_name,
-        date,
-        terrain,
-        xml_text: xmlText
+        file_name: `${date.replace(/\//g, "") || "manual"}_${event_name}.lxm`,
+        event_name, date, terrain, xml_text: xmlText
       });
       location.href = `viewer.html?event_id=${encodeURIComponent(res.event.event_id)}`;
     } catch (err) {
