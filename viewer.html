@@ -13,7 +13,7 @@
     .header-divider { width: 1px; height: 28px; background: #546e7a; }
     header h1 { margin: 0; font-size: 15px; }
     #eventMeta { font-size: 12px; color: #cfd8dc; margin-top: 2px; }
-    .toolbar { background: #fff; border-bottom: 1px solid #cfd8dc; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .toolbar { background: #fff; border-bottom: 1px solid #cfd8dc; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     select, button, input[type="text"], input[type="password"] { font-size: 13px; padding: 5px 10px; border: 1px solid #b0bec5; border-radius: 4px; background: #fff; }
     button { cursor: pointer; background: #1976d2; color: #fff; border: none; font-weight: 500; }
     button:hover { opacity: 0.9; }
@@ -70,7 +70,6 @@
 </head>
 <body>
 
-<!-- 認証画面 -->
 <div id="authOverlay">
   <div class="auth-card">
     <div class="auth-header">
@@ -94,7 +93,7 @@
     <div class="header-divider"></div>
     <div>
       <h1 id="eventTitle">LAP-M@STER WEB</h1>
-      <div id="eventMeta">大会を選択するか、新しい .lxm をアップロードしてください</div>
+      <div id="eventMeta">大会を選択してください</div>
     </div>
   </div>
   <div style="display:flex; gap:8px;">
@@ -106,22 +105,12 @@
 <div id="loadingBar">通信中...</div>
 
 <div class="toolbar">
-  <select id="eventSelect" style="max-width:260px;">
+  <select id="eventSelect" style="max-width:280px;">
     <option value="">保存済みの大会を選択</option>
   </select>
-  <button type="button" id="reloadEventsBtn" class="secondary">一覧更新</button>
-
-  <span style="color:#b0bec5;">|</span>
-
-  <input type="file" id="fileInput" accept=".lxm,.xml" />
-  <button type="button" id="uploadLxmBtn" class="upload-btn" disabled>Driveへアップロード</button>
-
-  <span style="color:#b0bec5;">|</span>
-
   <select id="classSelect" disabled><option value="">クラスを選択</option></select>
   <button type="button" id="addManualBtn" disabled>＋ 手動ラップ追加</button>
-  <button type="button" id="exportCsvBtn" class="secondary" disabled>独自CSV出力</button>
-  <button type="button" id="saveDriveCsvBtn" class="upload-btn" disabled>統合CSVをDriveに登録</button>
+  <button type="button" id="saveDriveCsvBtn" class="upload-btn" disabled>Driveへアップロード</button>
 </div>
 
 <div class="main">
@@ -137,7 +126,7 @@
   <div class="modal">
     <h2>手動ラップ入力（<span id="modalClassName"></span>）</h2>
     <div class="frow">
-      <label>氏名（必須）<input type="text" id="mName" placeholder="例: 橋本 遼佑" /></label>
+      <label>氏名（必須）<input type="text" id="mName" placeholder="例: 鈴木 湊大" /></label>
       <label>所属<input type="text" id="mClub" placeholder="例: 神大OLK" /></label>
     </div>
     <div style="font-size:12px;">
@@ -164,7 +153,6 @@
     event: null,
     classes: [],
     selectedIdx: 0,
-    pendingFile: null,
     editingLapId: null
   };
 
@@ -189,7 +177,6 @@
     return data;
   }
 
-  // --- 認証処理 ---
   async function tryLogin(key) {
     $("authErr").textContent = "認証中...";
     state.authKey = key.trim();
@@ -199,7 +186,6 @@
       $("authOverlay").style.display = "none";
       $("authErr").textContent = "";
       await loadEventList();
-      // トップページから渡された event_id があれば自動で開く
       const urlEventId = new URLSearchParams(location.search).get("event_id");
       if (urlEventId) {
         $("eventSelect").value = urlEventId;
@@ -214,16 +200,9 @@
 
   $("authSubmitBtn").addEventListener("click", () => tryLogin($("authKeyInput").value));
   $("authKeyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryLogin($("authKeyInput").value); });
-  $("logoutBtn").addEventListener("click", () => {
-    sessionStorage.removeItem("lc_auth_key");
-    location.reload();
-  });
+  $("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem("lc_auth_key"); location.reload(); });
+  if (state.authKey) tryLogin(state.authKey);
 
-  if (state.authKey) {
-    tryLogin(state.authKey);
-  }
-
-  // --- 大会一覧取得 ---
   async function loadEventList() {
     clearError();
     setLoading("大会一覧を取得中...");
@@ -240,7 +219,6 @@
     }
   }
 
-  // --- 指定大会の読み込み ---
   async function loadEvent(eventId) {
     if (!eventId) return;
     clearError();
@@ -256,58 +234,6 @@
     }
   }
 
-  // --- .lxm ローカル選択 & Drive へアップロード ---
-  $("fileInput").addEventListener("change", (e) => {
-    state.pendingFile = e.target.files[0] || null;
-    $("uploadLxmBtn").disabled = !state.pendingFile;
-  });
-
-  $("uploadLxmBtn").addEventListener("click", () => {
-    const file = state.pendingFile;
-    if (!file) return;
-    clearError();
-    setLoading(`${file.name} を読み込み中...`);
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const buf = e.target.result;
-        let text = new TextDecoder("utf-8").decode(buf);
-        const head = text.slice(0, 200).toLowerCase();
-        if (head.includes("shift_jis") || head.includes("sjis") || (text.match(/\uFFFD/g) || []).length > 5) {
-          text = new TextDecoder("shift_jis").decode(buf);
-        }
-        const doc = new DOMParser().parseFromString(text.replace(/^\uFEFF/, "").trim(), "application/xml");
-        const ev = doc.querySelector("event");
-        const event_name = ev?.getAttribute("name") || file.name.replace(/\.lxm$/i, "");
-        const date = ev?.getAttribute("date") || "";
-        const terrain = ev?.getAttribute("terrain") || "";
-
-        setLoading(`「${event_name}」を Google Drive へアップロード中...`);
-        const res = await apiPost({
-          action: "uploadLxm",
-          file_name: file.name,
-          event_name,
-          date,
-          terrain,
-          xml_text: text
-        });
-
-        $("fileInput").value = "";
-        state.pendingFile = null;
-        $("uploadLxmBtn").disabled = true;
-
-        await loadEventList();
-        $("eventSelect").value = res.event.event_id;
-        await loadEvent(res.event.event_id);
-      } catch (err) {
-        showError("アップロードエラー: " + err.message);
-        setLoading("");
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  });
-
-  // --- ユーティリティ ---
   function parseSec(str) {
     if (!str) return null;
     const s = String(str).trim();
@@ -329,7 +255,6 @@
   const spLbl = (i, n) => i === n - 1 ? "→◎" : `→${i + 1}`;
   const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
-  // --- XML パース + 手動ラップ結合 ---
   function parseLxm(xmlText, manualLaps) {
     const parser = new DOMParser();
     let cleaned = xmlText.replace(/^\uFEFF/, "").trim();
@@ -392,13 +317,11 @@
     $("classSelect").innerHTML = state.classes.map((c, i) => `<option value="${i}">${esc(c.name)} (${c.runners.length}人)</option>`).join("");
     $("classSelect").disabled = false;
     $("addManualBtn").disabled = false;
-    $("exportCsvBtn").disabled = false;
     $("saveDriveCsvBtn").disabled = false;
     state.selectedIdx = 0;
     renderClass(0);
   }
 
-  // --- 桜井・羽鳥メソッド ---
   function calcMetrics(baseRunners, evalRunners, legCount) {
     const idealLaps = [];
     for (let i = 0; i < legCount; i++) {
@@ -528,7 +451,6 @@
     h += "</table>";
     $("tableWrap").innerHTML = h;
 
-    // 手動ラップ削除
     $("tableWrap").querySelectorAll("button[data-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!confirm("この手動ラップをサーバーから削除しますか？")) return;
@@ -546,7 +468,6 @@
       });
     });
 
-    // 手動ラップ修正
     $("tableWrap").querySelectorAll("button[data-edit]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const lapId = btn.getAttribute("data-edit");
@@ -568,7 +489,6 @@
     });
   }
 
-  // --- CSV生成・出力・Drive登録 ---
   function buildMergedCsvText(cls) {
     const rows = [
       ["class", "name", "club", "source", "result", ...Array.from({ length: cls.legCount }, (_, i) => `leg_${i + 1}`)],
@@ -581,38 +501,27 @@
     return rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
   }
 
-  $("exportCsvBtn").addEventListener("click", () => {
-    const cls = state.classes[state.selectedIdx];
-    const csv = "\uFEFF" + buildMergedCsvText(cls);
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    a.download = `${state.event.name}_${cls.name}.csv`;
-    a.click();
-  });
-
   $("saveDriveCsvBtn").addEventListener("click", async () => {
     const cls = state.classes[state.selectedIdx];
     if (!cls) return;
     clearError();
     const fileName = `${state.event.name}_${cls.name}.csv`;
-    setLoading(`「${fileName}」を Google Drive へ登録中...`);
+    setLoading(`「${fileName}」を Google Drive へアップロード中...`);
     try {
       const res = await apiPost({
         action: "saveMergedCsv",
         file_name: fileName,
         csv_text: buildMergedCsvText(cls)
       });
-      alert(`Google Drive に「${res.file_name}」を登録（上書き）しました。`);
+      alert(`Google Drive に「${res.file_name}」をアップロード（上書き）しました。`);
     } catch (err) {
-      showError("Drive登録エラー: " + err.message);
+      showError("Driveアップロードエラー: " + err.message);
     } finally {
       setLoading("");
     }
   });
 
-  // --- イベントリスナー ---
   $("eventSelect").addEventListener("change", (e) => loadEvent(e.target.value));
-  $("reloadEventsBtn").addEventListener("click", loadEventList);
   $("classSelect").addEventListener("change", (e) => { state.selectedIdx = Number(e.target.value); renderClass(state.selectedIdx); });
 
   $("addManualBtn").addEventListener("click", () => {
@@ -652,11 +561,8 @@
         });
         const target = cls.runners.find((r) => r.uid === state.editingLapId);
         if (target) {
-          target.name = name;
-          target.club = club;
-          target.resultStr = resultStr;
-          target.resultSec = resSec;
-          target.laps = laps;
+          target.name = name; target.club = club;
+          target.resultStr = resultStr; target.resultSec = resSec; target.laps = laps;
         }
       } else {
         const res = await apiPost({
