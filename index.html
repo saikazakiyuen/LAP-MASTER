@@ -38,7 +38,7 @@
     .error { display: none; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; padding: 8px 12px; border-radius: 4px; }
 
     /* ログイン画面 */
-    #authOverlay { position: fixed; inset: 0; background: #263238; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    #authOverlay { position: fixed; inset: 0; background: #263238; z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; }
     .auth-card { background: #fff; border-radius: 8px; width: 100%; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); overflow: hidden; }
     .auth-header { background: #1c252a; padding: 18px 20px; text-align: center; }
     .auth-header img { height: 30px; width: auto; max-width: 100%; }
@@ -165,8 +165,10 @@
     } catch (err) {
       authKey = "";
       sessionStorage.removeItem("lc_auth_key");
+      $("authOverlay").style.display = "flex"; // ★追加：認証失敗時だけログイン画面を出す
       $("authErr").textContent = err.message;
     }
+
   }
 
   async function loadHome() {
@@ -263,7 +265,14 @@
   $("reloadBtn").addEventListener("click", loadHome);
   $("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem("lc_auth_key"); location.reload(); });
 
-  if (authKey) tryLogin(authKey);
+    // 一番下の行を変更
+  // 変更前: if (authKey) tryLogin(authKey);
+  if (authKey) {
+    tryLogin(authKey);
+  } else {
+    $("authOverlay").style.display = "flex"; // キーがないときだけログイン画面を表示
+  }
+
 })();
 </script>
 </body>
