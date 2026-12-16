@@ -7,10 +7,13 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Meiryo", sans-serif; background: #f5f7fa; color: #212121; font-size: 13px; }
-    header { background: #263238; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header { background: #1b4332; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     .header-left { display: flex; align-items: center; gap: 14px; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .site-logo { height: 26px; width: auto; display: block; }
     .badge-admin { background: #d32f2f; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    .welcome-text { font-size: 12px; color: #eceff1; margin-right: 4px; }
+    .admin-tag { color: #ff5252; font-weight: 700; margin-left: 2px; }
     button { cursor: pointer; background: #1976d2; color: #fff; border: none; border-radius: 4px; padding: 6px 12px; font-size: 13px; font-weight: 500; }
     button:hover { opacity: 0.9; }
     button.secondary { background: #546e7a; }
@@ -19,12 +22,12 @@
     input, select { font-size: 13px; padding: 6px 8px; border: 1px solid #b0bec5; border-radius: 4px; background: #fff; }
 
     #loadingBar { display: none; background: #e3f2fd; color: #0d47a1; padding: 6px 20px; font-size: 12px; border-bottom: 1px solid #90caf9; }
-    .container { max-width: 1050px; margin: 18px auto; padding: 0 16px; }
+    .container { max-width: 1120px; margin: 18px auto; padding: 0 16px; }
     .error { display: none; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; }
 
     .tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 2px solid #cfd8dc; }
     .tab-btn { background: #eceff1; color: #455a64; border-radius: 6px 6px 0 0; padding: 8px 16px; }
-    .tab-btn.active { background: #263238; color: #fff; }
+    .tab-btn.active { background: #1b4332; color: #fff; }
 
     .panel { display: none; background: #fff; border: 1px solid #cfd8dc; border-radius: 6px; padding: 16px 20px; }
     .panel.active { display: block; }
@@ -32,10 +35,10 @@
 
     .add-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f8fafc; border: 1px solid #e0e0e0; padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { border-bottom: 1px solid #eceff1; padding: 7px 8px; text-align: left; }
+    th, td { border-bottom: 1px solid #eceff1; padding: 7px 6px; text-align: left; }
     th { background: #f5f7fa; color: #455a64; font-weight: 600; white-space: nowrap; }
     td input, td select { width: 100%; padding: 4px 6px; font-size: 12px; }
-    .act-col { white-space: nowrap; width: 120px; }
+    .act-col { white-space: nowrap; width: 115px; }
   </style>
 </head>
 <body>
@@ -45,7 +48,8 @@
     <a href="index.html"><img src="LAP-M@STER_logo.svg" alt="LAP-M@STER WEB" class="site-logo" /></a>
     <span class="badge-admin">管理者メニュー</span>
   </div>
-  <div style="display:flex; gap:8px;">
+  <div class="header-right">
+    <span id="welcomeText" class="welcome-text"></span>
     <button type="button" class="secondary" onclick="location.href='index.html'">トップへ戻る</button>
     <button type="button" class="secondary" onclick="location.href='viewer.html'">解析画面へ</button>
   </div>
@@ -64,10 +68,12 @@
 
   <!-- 1. ユーザーID管理 -->
   <section id="panel-users" class="panel active">
-    <h2>ユーザーID（アクセスキー）の追加・編集・削除</h2>
+    <h2>ユーザーID（アクセスキー）・氏名・所属の管理</h2>
     <div class="add-form">
-      <input type="text" id="newUserKey" placeholder="新しいキー（学籍番号等）" />
-      <input type="text" id="newUserMemo" placeholder="メモ（氏名・学年など）" style="flex:1; min-width:180px;" />
+      <input type="text" id="newUserKey" placeholder="キー（学籍番号等）" style="width:140px;" />
+      <input type="text" id="newUserName" placeholder="氏名" style="width:130px;" />
+      <input type="text" id="newUserClub" placeholder="所属" style="width:130px;" />
+      <input type="text" id="newUserMemo" placeholder="メモ（学年など）" style="flex:1; min-width:130px;" />
       <select id="newUserRole">
         <option value="user">一般 (user)</option>
         <option value="admin">管理者 (admin)</option>
@@ -131,7 +137,6 @@
     return data;
   }
 
-  // タブ切り替え
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -146,6 +151,8 @@
     setLoading("管理データを読み込み中...");
     try {
       const res = await apiPost({ action: "adminGetAll" });
+      const dispName = res.name || authKey;
+      $("welcomeText").innerHTML = `ようこそ ${esc(dispName)}さん<span class="admin-tag">【管理者権限】</span>`;
       renderUsers(res.users || []);
       renderEvents(res.events || []);
       renderUpcoming(res.upcoming || []);
@@ -156,15 +163,25 @@
     }
   }
 
-  // --- 1. ユーザーID ---
   function renderUsers(users) {
     $("usersTableArea").innerHTML = `
       <table>
-        <thead><tr><th>ユーザーID（キー）</th><th>メモ</th><th style="width:130px;">権限</th><th class="act-col">操作</th></tr></thead>
+        <thead>
+          <tr>
+            <th style="width:130px;">ユーザーID</th>
+            <th style="width:130px;">氏名</th>
+            <th style="width:130px;">所属</th>
+            <th>メモ</th>
+            <th style="width:120px;">権限</th>
+            <th class="act-col">操作</th>
+          </tr>
+        </thead>
         <tbody>
           ${users.map(u => `
             <tr data-row="${u.row_num}">
               <td><input type="text" class="u-key" value="${esc(u.key)}" /></td>
+              <td><input type="text" class="u-name" value="${esc(u.name)}" /></td>
+              <td><input type="text" class="u-club" value="${esc(u.club)}" /></td>
               <td><input type="text" class="u-memo" value="${esc(u.memo)}" /></td>
               <td>
                 <select class="u-role">
@@ -189,6 +206,8 @@
           await apiPost({
             action: "adminUpdateUser", row_num: rowNum,
             user_key: tr.querySelector(".u-key").value,
+            name: tr.querySelector(".u-name").value,
+            club: tr.querySelector(".u-club").value,
             memo: tr.querySelector(".u-memo").value,
             role: tr.querySelector(".u-role").value
           });
@@ -211,13 +230,19 @@
     if (!user_key) return alert("キーを入力してください。");
     setLoading("ユーザーを追加中...");
     try {
-      await apiPost({ action: "adminAddUser", user_key, memo: $("newUserMemo").value.trim(), role: $("newUserRole").value });
-      $("newUserKey").value = ""; $("newUserMemo").value = "";
+      await apiPost({
+        action: "adminAddUser",
+        user_key,
+        name: $("newUserName").value.trim(),
+        club: $("newUserClub").value.trim(),
+        memo: $("newUserMemo").value.trim(),
+        role: $("newUserRole").value
+      });
+      $("newUserKey").value = ""; $("newUserName").value = ""; $("newUserClub").value = ""; $("newUserMemo").value = "";
       await loadAll();
     } catch (e) { showError(e.message); setLoading(""); }
   });
 
-  // --- 2. 登録済み大会 ---
   function renderEvents(events) {
     $("eventsTableArea").innerHTML = `
       <table>
@@ -262,7 +287,6 @@
     });
   }
 
-  // --- 3. 今後の掲載予定大会 ---
   function renderUpcoming(list) {
     $("upcomingTableArea").innerHTML = `
       <table>
