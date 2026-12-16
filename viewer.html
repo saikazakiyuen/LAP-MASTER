@@ -48,7 +48,7 @@
     td.best .rk { color: #880e4f; }
 
     /* ログイン画面 */
-    #authOverlay { position: fixed; inset: 0; background: #263238; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    #authOverlay { position: fixed; inset: 0; background: #263238; z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; }
     .auth-card { background: #fff; border-radius: 8px; width: 100%; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); overflow: hidden; }
     .auth-header { background: #1c252a; padding: 18px 20px; text-align: center; }
     .auth-header img { height: 30px; width: auto; max-width: 100%; }
@@ -284,14 +284,21 @@
     } catch (err) {
       state.authKey = "";
       sessionStorage.removeItem("lc_auth_key");
+      $("authOverlay").style.display = "flex"; // ★追加
       $("authErr").textContent = err.message;
     }
+
   }
 
   $("authSubmitBtn").addEventListener("click", () => tryLogin($("authKeyInput").value));
   $("authKeyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryLogin($("authKeyInput").value); });
   $("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem("lc_auth_key"); location.reload(); });
-  if (state.authKey) tryLogin(state.authKey);
+  // 変更前: if (state.authKey) tryLogin(state.authKey);
+  if (state.authKey) {
+    tryLogin(state.authKey);
+  } else {
+    $("authOverlay").style.display = "flex";
+  }
 
   async function loadEventList() {
     clearError();
