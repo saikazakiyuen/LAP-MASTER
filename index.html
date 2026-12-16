@@ -7,10 +7,14 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Meiryo", sans-serif; background: #f5f7fa; color: #212121; font-size: 14px; }
-    header { background: #263238; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    header { background: #263238; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; transition: background 0.2s; }
+    header.is-admin { background: #1b4332; }
     .header-left { display: flex; align-items: center; gap: 14px; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .site-logo { height: 28px; width: auto; display: block; }
     .header-sub { font-size: 12px; color: #cfd8dc; }
+    .welcome-text { font-size: 13px; color: #eceff1; margin-right: 4px; }
+    .admin-tag { color: #ff5252; font-weight: 700; margin-left: 2px; }
     button { cursor: pointer; background: #1976d2; color: #fff; border: none; border-radius: 4px; padding: 6px 12px; font-size: 13px; font-weight: 500; }
     button:hover { opacity: 0.9; }
     button.secondary { background: #546e7a; }
@@ -44,6 +48,15 @@
     .auth-body input { width: 100%; margin-bottom: 10px; padding: 8px 10px; border: 1px solid #b0bec5; border-radius: 4px; font-size: 13px; }
     .auth-body button { width: 100%; padding: 8px; }
     #authErr { color: #c62828; font-size: 12px; margin-top: 8px; min-height: 16px; }
+
+    /* プロフィール編集モーダル */
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 150; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; border-radius: 8px; width: 100%; max-width: 400px; padding: 18px 22px; }
+    .modal h2 { margin: 0 0 12px; font-size: 15px; color: #263238; }
+    .modal label { display: block; font-size: 12px; font-weight: 600; color: #455a64; margin-bottom: 10px; }
+    .modal input { width: 100%; margin-top: 4px; padding: 7px 10px; border: 1px solid #b0bec5; border-radius: 4px; font-size: 13px; }
+    .mact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   </style>
 </head>
 <body>
@@ -63,14 +76,17 @@
   </div>
 </div>
 
-<header>
+<header id="pageHeader">
   <div class="header-left">
     <img src="LAP-M@STER_logo.svg" alt="LAP-M@STER WEB" class="site-logo" />
     <span class="header-sub">部内ラップ解析アーカイブ</span>
   </div>
-  <div style="display:flex; gap:8px;">
-    <button type="button" class="upload-btn" onclick="location.href='upload.html'">＋ 大会データ登録 (.lxm)</button>    <button type="button" id="logoutBtn" class="secondary">ログアウト</button>
+  <div class="header-right">
+    <span id="welcomeText" class="welcome-text"></span>
+    <button type="button" id="profileBtn" class="secondary">プロフィール編集</button>
+    <button type="button" class="upload-btn" onclick="location.href='upload.html'">＋ 大会データ登録</button>
     <button type="button" id="adminBtn" style="display:none; background:#d32f2f;" onclick="location.href='admin.html'">管理者メニュー</button>
+    <button type="button" id="logoutBtn" class="secondary">ログアウト</button>
   </div>
 </header>
 
@@ -79,7 +95,6 @@
 <div class="container">
   <div class="error" id="errorBox"></div>
 
-  <!-- 登録済みラップデータ一覧 -->
   <section class="card">
     <div class="card-head">
       <h2>登録済みラップデータ一覧</h2>
@@ -88,7 +103,6 @@
     <div id="eventsArea"><div class="empty">読み込み中...</div></div>
   </section>
 
-  <!-- 今後の掲載予定大会一覧 -->
   <section class="card">
     <div class="card-head">
       <h2>今後の掲載予定大会</h2>
@@ -97,12 +111,34 @@
   </section>
 </div>
 
+<!-- プロフィール編集モーダル -->
+<div class="modal-bg" id="profileModal">
+  <div class="modal">
+    <h2>自分のプロフィール編集</h2>
+    <label>氏名<input type="text" id="pName" placeholder="例: 鈴木 湊大" /></label>
+    <label>所属<input type="text" id="pClub" placeholder="例: 神大OLK" /></label>
+    <div class="mact">
+      <button type="button" class="secondary" id="closeProfileBtn">キャンセル</button>
+      <button type="button" id="saveProfileBtn">保存</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   const GAS_URL = "https://script.google.com/macros/s/AKfycbzRCmZfijDbWq2SDVqwOl82cEILPEAYpodDdP9jPKwUcOyXHB9x5SkcYKG8FFLMAt8mPw/exec";
   let authKey = sessionStorage.getItem("lc_auth_key") || "";
+  let myProfile = { role: "user", name: "", club: "" };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+  function renderHeaderUser() {
+    const dispName = myProfile.name || authKey;
+    const isAdmin = myProfile.role === "admin";
+    $("pageHeader").classList.toggle("is-admin", isAdmin);
+    $("adminBtn").style.display = isAdmin ? "inline-block" : "none";
+    $("welcomeText").innerHTML = `ようこそ ${esc(dispName)}さん` + (isAdmin ? `<span class="admin-tag">【管理者権限】</span>` : "");
+  }
 
   async function apiPost(payload) {
     const res = await fetch(GAS_URL, {
@@ -119,10 +155,12 @@
     $("authErr").textContent = "認証中...";
     authKey = key.trim();
     try {
-      await apiPost({ action: "verify" });
+      const v = await apiPost({ action: "verify" });
+      myProfile = { role: v.role || "user", name: v.name || "", club: v.club || "" };
       sessionStorage.setItem("lc_auth_key", authKey);
       $("authOverlay").style.display = "none";
       $("authErr").textContent = "";
+      renderHeaderUser();
       await loadHome();
     } catch (err) {
       authKey = "";
@@ -136,7 +174,8 @@
     $("loadingBar").style.display = "block";
     try {
       const res = await apiPost({ action: "getHomeData" });
-      if (res.role === "admin") $("adminBtn").style.display = "inline-block";
+      myProfile = { role: res.role || "user", name: res.name || "", club: res.club || "" };
+      renderHeaderUser();
       renderEvents(res.events || []);
       renderUpcoming(res.upcoming || []);
     } catch (err) {
@@ -154,9 +193,7 @@
     }
     $("eventsArea").innerHTML = `
       <table>
-        <thead>
-          <tr><th>開催日</th><th>大会名</th><th>テレイン</th><th>登録日時</th></tr>
-        </thead>
+        <thead><tr><th>開催日</th><th>大会名</th><th>テレイン</th><th>登録日時</th></tr></thead>
         <tbody>
           ${events.map(ev => `
             <tr>
@@ -178,9 +215,7 @@
     }
     $("upcomingArea").innerHTML = `
       <table>
-        <thead>
-          <tr><th>開催日</th><th>大会名</th><th>テレイン</th><th>状況</th><th>備考</th></tr>
-        </thead>
+        <thead><tr><th>開催日</th><th>大会名</th><th>テレイン</th><th>状況</th><th>備考</th></tr></thead>
         <tbody>
           ${list.map(item => `
             <tr>
@@ -195,6 +230,33 @@
       </table>
     `;
   }
+
+  // プロフィール編集
+  $("profileBtn").addEventListener("click", () => {
+    $("pName").value = myProfile.name;
+    $("pClub").value = myProfile.club;
+    $("profileModal").classList.add("open");
+  });
+  $("closeProfileBtn").addEventListener("click", () => $("profileModal").classList.remove("open"));
+  $("saveProfileBtn").addEventListener("click", async () => {
+    $("loadingBar").textContent = "プロフィールを保存中...";
+    $("loadingBar").style.display = "block";
+    try {
+      const res = await apiPost({
+        action: "updateMyProfile",
+        name: $("pName").value.trim(),
+        club: $("pClub").value.trim()
+      });
+      myProfile.name = res.name;
+      myProfile.club = res.club;
+      renderHeaderUser();
+      $("profileModal").classList.remove("open");
+    } catch (err) {
+      alert("保存エラー: " + err.message);
+    } finally {
+      $("loadingBar").style.display = "none";
+    }
+  });
 
   $("authSubmitBtn").addEventListener("click", () => tryLogin($("authKeyInput").value));
   $("authKeyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryLogin($("authKeyInput").value); });
