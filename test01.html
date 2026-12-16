@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="UTF-8"><title>動作テスト</title></head>
+<body>
+  <p id="msg">JavaScriptは動いていません</p>
+  <input type="file" id="f" />
+  <pre id="out"></pre>
+
+  <script>
+    document.getElementById("msg").textContent = "JavaScriptは正常に動いています！";
+    document.getElementById("f").addEventListener("change", function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("out").textContent =
+          "読み込み成功: " + file.name + "\n先頭100文字:\n" + reader.result.slice(0, 100);
+      };
+      reader.readAsText(file, "UTF-8");
+    });
+  </script>
+</body>
+</html>

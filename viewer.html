@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LAP-M@STER WEB</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Meiryo", sans-serif; background: #f5f7fa; color: #212121; font-size: 13px; }
+    header { background: #263238; color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .header-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .site-logo { height: 28px; width: auto; display: block; }
+    .header-divider { width: 1px; height: 28px; background: #546e7a; }
+    header h1 { margin: 0; font-size: 15px; }
+    #eventMeta { font-size: 12px; color: #cfd8dc; margin-top: 2px; }
+    .toolbar { background: #fff; border-bottom: 1px solid #cfd8dc; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    select, button, input[type="text"], input[type="password"] { font-size: 13px; padding: 5px 10px; border: 1px solid #b0bec5; border-radius: 4px; background: #fff; }
+    button { cursor: pointer; background: #1976d2; color: #fff; border: none; font-weight: 500; }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: #546e7a; }
+    button.upload-btn { background: #2e7d32; }
+    button.danger { background: #c62828; padding: 1px 5px; font-size: 11px; }
+    button:disabled { background: #b0bec5; cursor: not-allowed; }
+    .main { padding: 12px 16px; }
+    .status { margin-bottom: 8px; font-size: 12px; color: #455a64; display: flex; flex-wrap: wrap; gap: 14px; }
+    .error { display: none; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; padding: 8px 12px; border-radius: 4px; margin-bottom: 8px; }
+    .table-wrap { overflow: auto; max-height: calc(100vh - 180px); background: #fff; border: 1px solid #cfd8dc; }
+    table { border-collapse: separate; border-spacing: 0; width: max-content; font-variant-numeric: tabular-nums; }
+    th, td { border-right: 1px solid #e0e0e0; border-bottom: 1px solid #e0e0e0; padding: 4px 6px; white-space: nowrap; text-align: right; }
+    .sticky-col { position: sticky; left: 0; z-index: 3; background: #eceff1; text-align: center; font-weight: 600; min-width: 125px; border-right: 2px solid #b0bec5; }
+    tr.row-name th { position: sticky; top: 0; z-index: 2; background: #f5f5f5; text-align: center; min-width: 96px; }
+    tr.row-name th.sticky-col { z-index: 4; background: #cfd8dc; }
+    tr.row-sub th { background: #fafafa; text-align: center; font-weight: normal; font-size: 12px; }
+    th.manual-runner { background: #e3f2fd !important; color: #1565c0; }
+    td.manual-col { background: #f8fbff; }
+    tr.sec-row td { background: #cfd8dc; font-weight: 700; text-align: left; padding: 5px 8px; }
+    tr.sec-row td.sticky-col { background: #b0bec5; text-align: left; }
+    td.best { background: #f8bbd0 !important; color: #880e4f; font-weight: 600; }
+    tr.recalc-row td { background: #fff8e1; }
+    tr.recalc-row td.sticky-col { background: #ffe082; }
+    .rk { color: #607d8b; font-size: 11px; margin-right: 4px; }
+    td.best .rk { color: #880e4f; }
+
+    /* ログイン画面 */
+    #authOverlay { position: fixed; inset: 0; background: #263238; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .auth-card { background: #fff; border-radius: 8px; width: 100%; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); overflow: hidden; }
+    .auth-header { background: #1c252a; padding: 18px 20px; text-align: center; }
+    .auth-header img { height: 30px; width: auto; max-width: 100%; }
+    .auth-body { padding: 20px 24px 24px; }
+    .auth-body h2 { margin: 0 0 6px; font-size: 16px; }
+    .auth-body p { margin: 0 0 14px; font-size: 12px; color: #546e7a; }
+    .auth-body input { width: 100%; margin-bottom: 10px; padding: 8px 10px; }
+    .auth-body button { width: 100%; padding: 8px; }
+    #authErr { color: #c62828; font-size: 12px; margin-top: 8px; min-height: 16px; }
+
+    /* モーダル */
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; border-radius: 8px; width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; padding: 16px 20px; }
+    .modal h2 { margin: 0 0 10px; font-size: 15px; }
+    .frow { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .frow label { display: flex; flex-direction: column; font-size: 12px; flex: 1; }
+    .bulk { width: 100%; height: 50px; font-family: monospace; font-size: 12px; margin-top: 4px; }
+    .lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 6px; margin: 10px 0; }
+    .lgrid label { display: flex; flex-direction: column; font-size: 11px; color: #455a64; }
+    .lgrid input { padding: 4px; font-family: monospace; }
+    .mact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    #loadingBar { display: none; background: #e3f2fd; color: #0d47a1; padding: 6px 16px; font-size: 12px; border-bottom: 1px solid #90caf9; }
+  </style>
+</head>
+<body>
+
+<!-- 認証画面 -->
+<div id="authOverlay">
+  <div class="auth-card">
+    <div class="auth-header">
+      <img src="LAP-M@STER_logo.svg" alt="LAP-M@STER WEB" />
+    </div>
+    <div class="auth-body">
+      <h2>LAP-M@STER WEB（部内限定）</h2>
+      <p>登録済みのアクセスキーを入力してください。</p>
+      <input type="password" id="authKeyInput" placeholder="アクセスキー" />
+      <button type="button" id="authSubmitBtn">ログイン</button>
+      <div id="authErr"></div>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="header-left">
+    <a href="index.html" title="トップへ戻る">
+      <img src="LAP-M@STER_logo.svg" alt="LAP-M@STER WEB" class="site-logo" />
+    </a>
+    <div class="header-divider"></div>
+    <div>
+      <h1 id="eventTitle">LAP-M@STER WEB</h1>
+      <div id="eventMeta">大会を選択するか、新しい .lxm をアップロードしてください</div>
+    </div>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button type="button" class="secondary" style="font-size:12px;" onclick="location.href='index.html'">トップへ戻る</button>
+    <button type="button" id="logoutBtn" class="secondary" style="font-size:12px;">ログアウト</button>
+  </div>
+</header>
+
+<div id="loadingBar">通信中...</div>
+
+<div class="toolbar">
+  <select id="eventSelect" style="max-width:260px;">
+    <option value="">保存済みの大会を選択</option>
+  </select>
+  <button type="button" id="reloadEventsBtn" class="secondary">一覧更新</button>
+
+  <span style="color:#b0bec5;">|</span>
+
+  <input type="file" id="fileInput" accept=".lxm,.xml" />
+  <button type="button" id="uploadLxmBtn" class="upload-btn" disabled>Driveへアップロード</button>
+
+  <span style="color:#b0bec5;">|</span>
+
+  <select id="classSelect" disabled><option value="">クラスを選択</option></select>
+  <button type="button" id="addManualBtn" disabled>＋ 手動ラップ追加</button>
+  <button type="button" id="exportCsvBtn" class="secondary" disabled>独自CSV出力</button>
+  <button type="button" id="saveDriveCsvBtn" class="upload-btn" disabled>統合CSVをDriveに登録</button>
+</div>
+
+<div class="main">
+  <div class="error" id="errorBox"></div>
+  <div class="status" id="statusBar">大会を選択してください</div>
+  <div class="table-wrap" id="tableWrap">
+    <div style="padding: 36px; text-align: center; color: #78909c;">ここにラップ解析表が表示されます</div>
+  </div>
+</div>
+
+<!-- 手動ラップ入力モーダル -->
+<div class="modal-bg" id="manualModal">
+  <div class="modal">
+    <h2>手動ラップ入力（<span id="modalClassName"></span>）</h2>
+    <div class="frow">
+      <label>氏名（必須）<input type="text" id="mName" placeholder="例: 橋本 遼佑" /></label>
+      <label>所属<input type="text" id="mClub" placeholder="例: 神大OLK" /></label>
+    </div>
+    <div style="font-size:12px;">
+      一括貼り付け（カンマ・スペース・改行区切りで MM:SS）
+      <textarea id="bulkInput" class="bulk" placeholder="09:47, 08:32, 17:40 ..."></textarea>
+      <button type="button" id="applyBulkBtn" class="secondary" style="margin-top:4px;font-size:11px;">下の欄に一括反映</button>
+    </div>
+    <div class="lgrid" id="legsGrid"></div>
+    <div class="mact">
+      <button type="button" class="secondary" id="closeModalBtn">キャンセル</button>
+      <button type="button" id="saveManualBtn">サーバーへ保存して再算出</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbzRCmZfijDbWq2SDVqwOl82cEILPEAYpodDdP9jPKwUcOyXHB9x5SkcYKG8FFLMAt8mPw/exec";
+
+  const state = {
+    authKey: sessionStorage.getItem("lc_auth_key") || "",
+    events: [],
+    currentEventId: null,
+    event: null,
+    classes: [],
+    selectedIdx: 0,
+    pendingFile: null,
+    editingLapId: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function setLoading(msg) {
+    const bar = $("loadingBar");
+    if (msg) { bar.textContent = msg; bar.style.display = "block"; }
+    else { bar.style.display = "none"; }
+  }
+  function showError(msg) { $("errorBox").textContent = msg; $("errorBox").style.display = "block"; }
+  function clearError() { $("errorBox").textContent = ""; $("errorBox").style.display = "none"; }
+
+  async function apiPost(payload) {
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ ...payload, key: state.authKey })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "サーバーエラーが発生しました。");
+    return data;
+  }
+
+  // --- 認証処理 ---
+  async function tryLogin(key) {
+    $("authErr").textContent = "認証中...";
+    state.authKey = key.trim();
+    try {
+      await apiPost({ action: "verify" });
+      sessionStorage.setItem("lc_auth_key", state.authKey);
+      $("authOverlay").style.display = "none";
+      $("authErr").textContent = "";
+      await loadEventList();
+      // トップページから渡された event_id があれば自動で開く
+      const urlEventId = new URLSearchParams(location.search).get("event_id");
+      if (urlEventId) {
+        $("eventSelect").value = urlEventId;
+        await loadEvent(urlEventId);
+      }
+    } catch (err) {
+      state.authKey = "";
+      sessionStorage.removeItem("lc_auth_key");
+      $("authErr").textContent = err.message;
+    }
+  }
+
+  $("authSubmitBtn").addEventListener("click", () => tryLogin($("authKeyInput").value));
+  $("authKeyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryLogin($("authKeyInput").value); });
+  $("logoutBtn").addEventListener("click", () => {
+    sessionStorage.removeItem("lc_auth_key");
+    location.reload();
+  });
+
+  if (state.authKey) {
+    tryLogin(state.authKey);
+  }
+
+  // --- 大会一覧取得 ---
+  async function loadEventList() {
+    clearError();
+    setLoading("大会一覧を取得中...");
+    try {
+      const res = await apiPost({ action: "listEvents" });
+      state.events = res.events || [];
+      $("eventSelect").innerHTML =
+        `<option value="">保存済みの大会を選択 (${state.events.length}件)</option>` +
+        state.events.map((ev) => `<option value="${ev.event_id}">${esc(ev.date)} ${esc(ev.event_name)}</option>`).join("");
+    } catch (err) {
+      showError("一覧取得エラー: " + err.message);
+    } finally {
+      setLoading("");
+    }
+  }
+
+  // --- 指定大会の読み込み ---
+  async function loadEvent(eventId) {
+    if (!eventId) return;
+    clearError();
+    setLoading("大会データと手動ラップを読み込み中...");
+    try {
+      const res = await apiPost({ action: "getEventData", event_id: eventId });
+      state.currentEventId = eventId;
+      parseLxm(res.xml_text, res.manual_laps || []);
+    } catch (err) {
+      showError("データ取得エラー: " + err.message);
+    } finally {
+      setLoading("");
+    }
+  }
+
+  // --- .lxm ローカル選択 & Drive へアップロード ---
+  $("fileInput").addEventListener("change", (e) => {
+    state.pendingFile = e.target.files[0] || null;
+    $("uploadLxmBtn").disabled = !state.pendingFile;
+  });
+
+  $("uploadLxmBtn").addEventListener("click", () => {
+    const file = state.pendingFile;
+    if (!file) return;
+    clearError();
+    setLoading(`${file.name} を読み込み中...`);
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const buf = e.target.result;
+        let text = new TextDecoder("utf-8").decode(buf);
+        const head = text.slice(0, 200).toLowerCase();
+        if (head.includes("shift_jis") || head.includes("sjis") || (text.match(/\uFFFD/g) || []).length > 5) {
+          text = new TextDecoder("shift_jis").decode(buf);
+        }
+        const doc = new DOMParser().parseFromString(text.replace(/^\uFEFF/, "").trim(), "application/xml");
+        const ev = doc.querySelector("event");
+        const event_name = ev?.getAttribute("name") || file.name.replace(/\.lxm$/i, "");
+        const date = ev?.getAttribute("date") || "";
+        const terrain = ev?.getAttribute("terrain") || "";
+
+        setLoading(`「${event_name}」を Google Drive へアップロード中...`);
+        const res = await apiPost({
+          action: "uploadLxm",
+          file_name: file.name,
+          event_name,
+          date,
+          terrain,
+          xml_text: text
+        });
+
+        $("fileInput").value = "";
+        state.pendingFile = null;
+        $("uploadLxmBtn").disabled = true;
+
+        await loadEventList();
+        $("eventSelect").value = res.event.event_id;
+        await loadEvent(res.event.event_id);
+      } catch (err) {
+        showError("アップロードエラー: " + err.message);
+        setLoading("");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  // --- ユーティリティ ---
+  function parseSec(str) {
+    if (!str) return null;
+    const s = String(str).trim();
+    if (!s || s === "X" || s === "-" || isNaN(Number(s.replace(/:/g, "")))) return null;
+    const p = s.split(":").map(Number);
+    if (p.some(isNaN)) return null;
+    if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+    if (p.length === 2) return p[0] * 60 + p[1];
+    return p[0];
+  }
+  function fmtSec(sec, forceH) {
+    if (sec == null || !isFinite(sec)) return "×";
+    const s = Math.max(0, Math.round(sec));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return (h > 0 || forceH) ? `${h}:${pad(m)}:${pad(r)}` : `${m}:${pad(r)}`;
+  }
+  const legLbl = (i, n) => i === 0 ? "△→1" : (i === n - 1 ? `${i}→◎` : `${i}→${i + 1}`);
+  const spLbl = (i, n) => i === n - 1 ? "→◎" : `→${i + 1}`;
+  const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+  // --- XML パース + 手動ラップ結合 ---
+  function parseLxm(xmlText, manualLaps) {
+    const parser = new DOMParser();
+    let cleaned = xmlText.replace(/^\uFEFF/, "").trim();
+    let doc = parser.parseFromString(cleaned, "application/xml");
+    if (doc.querySelector("parsererror")) {
+      cleaned = cleaned.replace(/&(?!amp;|lt;|gt;|quot;|apos;|#)/g, "&amp;");
+      doc = parser.parseFromString(cleaned, "application/xml");
+    }
+    if (doc.querySelector("parsererror")) throw new Error("XML形式として解析できませんでした。");
+
+    const ev = doc.querySelector("event");
+    state.event = {
+      name: ev?.getAttribute("name") || "無題の大会",
+      date: ev?.getAttribute("date") || "",
+      terrain: ev?.getAttribute("terrain") || ""
+    };
+
+    const cEls = Array.from(doc.querySelectorAll("classes > class"));
+    state.classes = cEls.map((cEl) => {
+      const clsName = cEl.getAttribute("name") || "Class";
+      const controls = Number(cEl.getAttribute("controls") || 0);
+      let maxLeg = controls > 0 ? controls + 1 : 0;
+
+      const runners = Array.from(cEl.querySelectorAll("runner")).map((rEl, idx) => {
+        const lEls = Array.from(rEl.querySelectorAll("leg"));
+        if (lEls.length > maxLeg) maxLeg = lEls.length;
+        const laps = [];
+        lEls.forEach((l) => {
+          const i = Number(l.getAttribute("index")) - 1;
+          if (i >= 0) laps[i] = parseSec(l.getAttribute("laptime"));
+        });
+        const resStr = rEl.getAttribute("result") || "";
+        return {
+          uid: `orig_${idx}`, name: rEl.getAttribute("name") || "", club: rEl.getAttribute("club") || "",
+          resultStr: resStr, resultSec: parseSec(resStr), laps, isManual: false
+        };
+      });
+
+      manualLaps.filter((m) => m.class_name === clsName).forEach((m) => {
+        const laps = (m.laps || []).map((v) => (v == null ? null : Number(v)));
+        if (laps.length > maxLeg) maxLeg = laps.length;
+        const hasMiss = laps.length < maxLeg || laps.some((v) => v == null);
+        const resSec = hasMiss ? null : laps.reduce((a, b) => a + b, 0);
+        runners.push({
+          uid: m.lap_id, name: m.name, club: m.club || "-",
+          resultStr: hasMiss ? "MP" : fmtSec(resSec, true), resultSec: resSec,
+          laps, isManual: true
+        });
+      });
+
+      runners.forEach((r) => { for (let i = 0; i < maxLeg; i++) if (r.laps[i] === undefined) r.laps[i] = null; });
+      return {
+        name: clsName, length: cEl.getAttribute("length") || "",
+        climb: cEl.getAttribute("climb") || "", controls, legCount: maxLeg, runners
+      };
+    });
+
+    $("eventTitle").textContent = state.event.name;
+    $("eventMeta").textContent = [state.event.terrain, state.event.date].filter(Boolean).join(" / ");
+    $("classSelect").innerHTML = state.classes.map((c, i) => `<option value="${i}">${esc(c.name)} (${c.runners.length}人)</option>`).join("");
+    $("classSelect").disabled = false;
+    $("addManualBtn").disabled = false;
+    $("exportCsvBtn").disabled = false;
+    $("saveDriveCsvBtn").disabled = false;
+    state.selectedIdx = 0;
+    renderClass(0);
+  }
+
+  // --- 桜井・羽鳥メソッド ---
+  function calcMetrics(baseRunners, evalRunners, legCount) {
+    const idealLaps = [];
+    for (let i = 0; i < legCount; i++) {
+      const v = baseRunners.map((r) => r.laps[i]).filter((x) => x != null && x > 0).sort((a, b) => a - b);
+      idealLaps.push(v.length ? v.slice(0, Math.min(3, v.length)).reduce((a, b) => a + b, 0) / Math.min(3, v.length) : null);
+    }
+    const idealTotal = idealLaps.every((x) => x != null) ? idealLaps.reduce((a, b) => a + b, 0) : null;
+    const perRunner = new Map();
+
+    evalRunners.forEach((r) => {
+      const rels = [];
+      let ok = r.resultSec != null && idealTotal != null;
+      for (let i = 0; i < legCount; i++) {
+        const lap = r.laps[i], id = idealLaps[i];
+        if (lap != null && lap > 0 && id != null && id > 0) rels.push({ lap, ideal: id, ratio: id / idealTotal, rel: lap / id });
+        else { rels.push({ lap: null, ideal: id, ratio: 0, rel: null }); ok = false; }
+      }
+      if (!ok) {
+        perRunner.set(r.uid, { cruise: null, miss: null, rate: null, relPct: rels.map((x) => x.rel != null ? Math.round(x.rel * 100) : null) });
+        return;
+      }
+      const sorted = [...rels].sort((a, b) => a.rel - b.rel);
+      let accR = 0, accL = 0, accI = 0;
+      for (const it of sorted) {
+        accR += it.ratio; accL += it.lap; accI += it.ideal;
+        if (accR >= 0.5) break;
+      }
+      const cRatio = accI > 0 ? accL / accI : null;
+      const pIdeal = cRatio != null ? idealTotal * cRatio : null;
+      const miss = pIdeal != null ? Math.max(0, r.resultSec - pIdeal) : null;
+      const rate = (miss != null && r.resultSec > 0) ? (miss / r.resultSec) * 100 : null;
+      perRunner.set(r.uid, { cruise: cRatio != null ? cRatio * 100 : null, miss, rate, relPct: rels.map((x) => Math.round(x.rel * 100)) });
+    });
+    return { idealTotal, perRunner };
+  }
+
+  function rankMap(values) {
+    const valid = values.map((v, i) => ({ i, v })).filter((x) => x.v != null && x.v > 0).sort((a, b) => a.v - b.v);
+    const m = new Map();
+    valid.forEach((x, idx) => m.set(x.i, (idx > 0 && valid[idx - 1].v === x.v) ? m.get(valid[idx - 1].i) : idx + 1));
+    return m;
+  }
+
+  function renderClass(idx) {
+    const cls = state.classes[idx];
+    if (!cls) return;
+    const n = cls.legCount;
+    const runners = [...cls.runners].sort((a, b) => {
+      if (a.resultSec != null && b.resultSec != null) return a.resultSec - b.resultSec;
+      return a.resultSec != null ? -1 : (b.resultSec != null ? 1 : 0);
+    });
+
+    let rk = 1;
+    runners.forEach((r, i) => {
+      if (r.resultSec == null) r.dispRank = "-";
+      else { r.dispRank = (i > 0 && runners[i - 1].resultSec === r.resultSec) ? runners[i - 1].dispRank : rk; rk++; }
+    });
+
+    const splits = runners.map((r) => {
+      let acc = 0, bad = false;
+      return r.laps.map((l) => { if (bad || l == null) { bad = true; return null; } acc += l; return acc; });
+    });
+    const legRanks = Array.from({ length: n }, (_, li) => rankMap(runners.map((r) => r.laps[li])));
+    const spRanks = Array.from({ length: n }, (_, li) => rankMap(splits.map((s) => s[li])));
+
+    const origRunners = runners.filter((r) => !r.isManual);
+    const origM = calcMetrics(origRunners, runners, n);
+    const recalcM = calcMetrics(runners, runners, n);
+
+    $("statusBar").innerHTML = `
+      <span>クラス: <b>${esc(cls.name)}</b></span>
+      <span>距離: ${cls.length || "-"}m / 登距離: ${cls.climb || "-"}m / C数: ${cls.controls}</span>
+      <span>出走: ${runners.length}名（手動追加: <b>${runners.length - origRunners.length}名</b>）</span>
+      <span>理想(元): <b>${fmtSec(origM.idealTotal, true)}</b> / 理想(再算出): <b>${fmtSec(recalcM.idealTotal, true)}</b></span>
+    `;
+
+    let h = "<table>";
+    h += `<tr class="row-name"><th class="sticky-col">氏名</th>` + runners.map((r) =>
+      `<th class="${r.isManual ? "manual-runner" : ""}">${esc(r.name)}${
+        r.isManual
+          ? ` <button type="button" class="secondary" style="padding:1px 5px;font-size:11px;" data-edit="${r.uid}" title="修正">✎</button>` +
+            ` <button type="button" class="danger" data-del="${r.uid}" title="サーバーから削除">×</button>`
+          : ""
+      }</th>`
+    ).join("") + "</tr>";
+    h += `<tr class="row-sub"><th class="sticky-col">所属</th>` + runners.map((r) => `<th class="${r.isManual ? "manual-runner" : ""}">${esc(r.club)}</th>`).join("") + "</tr>";
+    h += `<tr class="row-sub"><th class="sticky-col">記録</th>` + runners.map((r) => `<th class="${r.isManual ? "manual-runner" : ""}"><b>${r.resultSec != null ? fmtSec(r.resultSec, true) : esc(r.resultStr || "-")}</b></th>`).join("") + "</tr>";
+    h += `<tr class="row-sub"><th class="sticky-col">順位</th>` + runners.map((r) => `<th class="${r.isManual ? "manual-runner" : ""}">${r.dispRank}</th>`).join("") + "</tr>";
+
+    h += `<tr class="sec-row"><td class="sticky-col">ラップタイム</td><td colspan="${runners.length}"></td></tr>`;
+    for (let li = 0; li < n; li++) {
+      h += `<tr><td class="sticky-col">${legLbl(li, n)}</td>` + runners.map((r, ri) => {
+        const l = r.laps[li], k = legRanks[li].get(ri);
+        const c = [k === 1 ? "best" : "", r.isManual ? "manual-col" : ""].filter(Boolean).join(" ");
+        return `<td class="${c}">${l == null ? "×" : `<span class="rk">${k})</span>${fmtSec(l, false)}`}</td>`;
+      }).join("") + "</tr>";
+    }
+
+    h += `<tr class="sec-row"><td class="sticky-col">積算タイム</td><td colspan="${runners.length}"></td></tr>`;
+    for (let li = 0; li < n; li++) {
+      h += `<tr><td class="sticky-col">${spLbl(li, n)}</td>` + runners.map((r, ri) => {
+        const s = splits[ri][li], k = spRanks[li].get(ri);
+        const c = [k === 1 ? "best" : "", r.isManual ? "manual-col" : ""].filter(Boolean).join(" ");
+        return `<td class="${c}">${s == null ? "×" : `<span class="rk">${k})</span>${fmtSec(s, false)}`}</td>`;
+      }).join("") + "</tr>";
+    }
+
+    const metricRow = (label, map, fn, isRecalc) =>
+      `<tr class="${isRecalc ? "recalc-row" : ""}"><td class="sticky-col">${label}</td>` +
+      runners.map((r) => `<td class="${!isRecalc && r.isManual ? "manual-col" : ""}">${fn(map.get(r.uid))}</td>`).join("") + "</tr>";
+
+    h += `<tr class="sec-row"><td class="sticky-col">解析結果</td><td colspan="${runners.length}"></td></tr>`;
+    h += metricRow("巡航速度(%)", origM.perRunner, (m) => m.cruise != null ? m.cruise.toFixed(1) : "-", false);
+    h += metricRow("ミスタイム", origM.perRunner, (m) => m.miss != null ? fmtSec(m.miss, false) : "-", false);
+    h += metricRow("ミス率(%)", origM.perRunner, (m) => m.rate != null ? m.rate.toFixed(1) : "-", false);
+    h += metricRow("再算出巡航速度(%)", recalcM.perRunner, (m) => m.cruise != null ? m.cruise.toFixed(1) : "-", true);
+    h += metricRow("再算出ミスタイム", recalcM.perRunner, (m) => m.miss != null ? fmtSec(m.miss, false) : "-", true);
+    h += metricRow("再算出ミス率(%)", recalcM.perRunner, (m) => m.rate != null ? m.rate.toFixed(1) : "-", true);
+
+    h += `<tr class="sec-row"><td class="sticky-col">相対値(%) [再算出基準]</td><td colspan="${runners.length}"></td></tr>`;
+    for (let li = 0; li < n; li++) {
+      h += `<tr><td class="sticky-col">${legLbl(li, n)}</td>` + runners.map((r) => {
+        const v = recalcM.perRunner.get(r.uid).relPct[li];
+        return `<td class="${r.isManual ? "manual-col" : ""}">${v != null ? v : "-"}</td>`;
+      }).join("") + "</tr>";
+    }
+    h += "</table>";
+    $("tableWrap").innerHTML = h;
+
+    // 手動ラップ削除
+    $("tableWrap").querySelectorAll("button[data-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("この手動ラップをサーバーから削除しますか？")) return;
+        const lapId = btn.getAttribute("data-del");
+        setLoading("削除中...");
+        try {
+          await apiPost({ action: "deleteManualLap", lap_id: lapId });
+          cls.runners = cls.runners.filter((r) => r.uid !== lapId);
+          renderClass(state.selectedIdx);
+        } catch (err) {
+          showError("削除エラー: " + err.message);
+        } finally {
+          setLoading("");
+        }
+      });
+    });
+
+    // 手動ラップ修正
+    $("tableWrap").querySelectorAll("button[data-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const lapId = btn.getAttribute("data-edit");
+        const target = cls.runners.find((r) => r.uid === lapId);
+        if (!target) return;
+
+        state.editingLapId = lapId;
+        $("modalClassName").textContent = `${cls.name} - 修正`;
+        $("mName").value = target.name;
+        $("mClub").value = target.club === "-" ? "" : target.club;
+        $("bulkInput").value = "";
+        $("legsGrid").innerHTML = Array.from({ length: cls.legCount }, (_, i) => {
+          const val = target.laps[i] != null ? fmtSec(target.laps[i], false) : "X";
+          return `<label>${legLbl(i, cls.legCount)}<input type="text" data-leg="${i}" value="${val}" /></label>`;
+        }).join("");
+        $("saveManualBtn").textContent = "修正を保存して再算出";
+        $("manualModal").classList.add("open");
+      });
+    });
+  }
+
+  // --- CSV生成・出力・Drive登録 ---
+  function buildMergedCsvText(cls) {
+    const rows = [
+      ["class", "name", "club", "source", "result", ...Array.from({ length: cls.legCount }, (_, i) => `leg_${i + 1}`)],
+      ...cls.runners.map((r) => [
+        cls.name, r.name, r.club, r.isManual ? "manual" : "lxm",
+        r.resultSec != null ? fmtSec(r.resultSec, true) : (r.resultStr || "MP"),
+        ...r.laps.map((v) => v != null ? fmtSec(v, true) : "X")
+      ])
+    ];
+    return rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  }
+
+  $("exportCsvBtn").addEventListener("click", () => {
+    const cls = state.classes[state.selectedIdx];
+    const csv = "\uFEFF" + buildMergedCsvText(cls);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = `${state.event.name}_${cls.name}.csv`;
+    a.click();
+  });
+
+  $("saveDriveCsvBtn").addEventListener("click", async () => {
+    const cls = state.classes[state.selectedIdx];
+    if (!cls) return;
+    clearError();
+    const fileName = `${state.event.name}_${cls.name}.csv`;
+    setLoading(`「${fileName}」を Google Drive へ登録中...`);
+    try {
+      const res = await apiPost({
+        action: "saveMergedCsv",
+        file_name: fileName,
+        csv_text: buildMergedCsvText(cls)
+      });
+      alert(`Google Drive に「${res.file_name}」を登録（上書き）しました。`);
+    } catch (err) {
+      showError("Drive登録エラー: " + err.message);
+    } finally {
+      setLoading("");
+    }
+  });
+
+  // --- イベントリスナー ---
+  $("eventSelect").addEventListener("change", (e) => loadEvent(e.target.value));
+  $("reloadEventsBtn").addEventListener("click", loadEventList);
+  $("classSelect").addEventListener("change", (e) => { state.selectedIdx = Number(e.target.value); renderClass(state.selectedIdx); });
+
+  $("addManualBtn").addEventListener("click", () => {
+    const cls = state.classes[state.selectedIdx];
+    state.editingLapId = null;
+    $("modalClassName").textContent = cls.name;
+    $("mName").value = ""; $("mClub").value = ""; $("bulkInput").value = "";
+    $("legsGrid").innerHTML = Array.from({ length: cls.legCount }, (_, i) =>
+      `<label>${legLbl(i, cls.legCount)}<input type="text" data-leg="${i}" placeholder="00:00" /></label>`
+    ).join("");
+    $("saveManualBtn").textContent = "サーバーへ保存して再算出";
+    $("manualModal").classList.add("open");
+  });
+
+  $("applyBulkBtn").addEventListener("click", () => {
+    const toks = $("bulkInput").value.trim().split(/[\s,、\t]+/).filter(Boolean);
+    $("legsGrid").querySelectorAll("input[data-leg]").forEach((inp, i) => { if (toks[i]) inp.value = toks[i]; });
+  });
+
+  $("saveManualBtn").addEventListener("click", async () => {
+    const cls = state.classes[state.selectedIdx];
+    const name = $("mName").value.trim();
+    if (!name) return alert("氏名を入力してください。");
+    const laps = Array.from($("legsGrid").querySelectorAll("input[data-leg]")).map((inp) => parseSec(inp.value));
+    const hasMiss = laps.some((v) => v == null);
+    const resSec = hasMiss ? null : laps.reduce((a, b) => a + b, 0);
+    const resultStr = hasMiss ? "MP" : fmtSec(resSec, true);
+    const club = $("mClub").value.trim() || "-";
+
+    setLoading(state.editingLapId ? "修正内容をサーバーへ保存中..." : "手動ラップをスプレッドシートへ保存中...");
+    try {
+      if (state.editingLapId) {
+        await apiPost({
+          action: "updateManualLap",
+          lap_id: state.editingLapId,
+          name, club, result_str: resultStr, laps
+        });
+        const target = cls.runners.find((r) => r.uid === state.editingLapId);
+        if (target) {
+          target.name = name;
+          target.club = club;
+          target.resultStr = resultStr;
+          target.resultSec = resSec;
+          target.laps = laps;
+        }
+      } else {
+        const res = await apiPost({
+          action: "addManualLap",
+          event_id: state.currentEventId,
+          class_name: cls.name,
+          name, club, result_str: resultStr, laps
+        });
+        cls.runners.push({
+          uid: res.lap.lap_id, name, club: res.lap.club,
+          resultStr, resultSec: resSec, laps, isManual: true
+        });
+      }
+      state.editingLapId = null;
+      $("manualModal").classList.remove("open");
+      renderClass(state.selectedIdx);
+    } catch (err) {
+      showError("保存エラー: " + err.message);
+    } finally {
+      setLoading("");
+    }
+  });
+
+  $("closeModalBtn").addEventListener("click", () => $("manualModal").classList.remove("open"));
+})();
+</script>
+</body>
+</html>
