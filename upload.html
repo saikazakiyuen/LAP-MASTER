@@ -14,23 +14,41 @@
     button { cursor: pointer; background: #1976d2; color: #fff; border: none; border-radius: 4px; padding: 7px 14px; font-size: 13px; font-weight: 500; }
     button:hover { opacity: 0.9; }
     button.secondary { background: #546e7a; }
+    button.danger { background: #c62828; padding: 5px 10px; font-size: 12px; }
     button.upload-btn { background: #2e7d32; width: 100%; padding: 10px; font-size: 14px; }
     button:disabled { background: #b0bec5; cursor: not-allowed; }
 
     #loadingBar { display: none; background: #e3f2fd; color: #0d47a1; padding: 6px 20px; font-size: 12px; border-bottom: 1px solid #90caf9; }
-    .container { max-width: 640px; margin: 24px auto; padding: 0 16px; }
-    .card { background: #fff; border: 1px solid #cfd8dc; border-radius: 8px; padding: 20px 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-    .card h2 { margin: 0 0 14px; font-size: 16px; color: #263238; border-bottom: 2px solid #eceff1; padding-bottom: 8px; }
+    .container { max-width: 720px; margin: 20px auto; padding: 0 16px; }
+    .error { display: none; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 0; }
+    .tab-btn { background: #cfd8dc; color: #37474f; border-radius: 6px 6px 0 0; padding: 9px 18px; font-weight: 600; }
+    .tab-btn.active { background: #fff; color: #1976d2; border: 1px solid #cfd8dc; border-bottom: 1px solid #fff; position: relative; top: 1px; }
+
+    .card { display: none; background: #fff; border: 1px solid #cfd8dc; border-radius: 0 6px 6px 6px; padding: 20px 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+    .card.active { display: block; }
+    .card h2 { margin: 0 0 14px; font-size: 15px; color: #263238; border-bottom: 2px solid #eceff1; padding-bottom: 8px; }
 
     .drop-area { border: 2px dashed #90a4ae; border-radius: 6px; padding: 24px 16px; text-align: center; background: #fafcfd; margin-bottom: 16px; }
     .drop-area.dragover { background: #e3f2fd; border-color: #1976d2; }
     .drop-area p { margin: 8px 0 0; font-size: 12px; color: #607d8b; }
 
-    .form-group { margin-bottom: 12px; }
+    .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .form-group { margin-bottom: 12px; flex: 1; min-width: 180px; }
     .form-group label { display: block; font-size: 12px; font-weight: 600; color: #455a64; margin-bottom: 4px; }
     .form-group input { width: 100%; padding: 7px 10px; border: 1px solid #b0bec5; border-radius: 4px; font-size: 13px; }
     .preview-info { font-size: 12px; color: #2e7d32; background: #e8f5e9; padding: 8px 10px; border-radius: 4px; margin-bottom: 14px; display: none; }
-    .error { display: none; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; }
+
+    /* コース入力テーブル */
+    .course-section { margin: 14px 0 18px; }
+    .course-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .course-head span { font-size: 13px; font-weight: 700; color: #263238; }
+    .course-table { width: 100%; border-collapse: collapse; }
+    .course-table th, .course-table td { border: 1px solid #e0e0e0; padding: 6px; text-align: left; }
+    .course-table th { background: #f5f7fa; font-size: 12px; color: #455a64; }
+    .course-table input { width: 100%; padding: 5px 6px; border: 1px solid #cfd8dc; border-radius: 3px; font-size: 13px; }
+    .hint { font-size: 11px; color: #607d8b; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -38,7 +56,7 @@
 <header>
   <div class="header-left">
     <a href="index.html" title="トップへ戻る"><img src="LAP-M@STER_logo.svg" alt="LAP-M@STER WEB" class="site-logo" /></a>
-    <span class="header-sub">大会データ (.lxm) 登録</span>
+    <span class="header-sub">大会・練習データ登録</span>
   </div>
   <div style="display:flex; gap:8px;">
     <button type="button" class="secondary" onclick="location.href='index.html'">トップへ戻る</button>
@@ -51,8 +69,14 @@
 <div class="container">
   <div class="error" id="errorBox"></div>
 
-  <div class="card">
-    <h2>新しい大会データ（.lxm）を登録</h2>
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-tab="lxm">.lxm ファイルから登録</button>
+    <button type="button" class="tab-btn" data-tab="manual">ファイルなしで新規作成（練習会など）</button>
+  </div>
+
+  <!-- タブ1: .lxm ファイルから登録 -->
+  <div id="tab-lxm" class="card active">
+    <h2>.lxm ファイルをアップロードして登録</h2>
 
     <div class="drop-area" id="dropArea">
       <input type="file" id="fileInput" accept=".lxm,.xml" />
@@ -62,19 +86,63 @@
     <div class="preview-info" id="previewInfo"></div>
 
     <div class="form-group">
-      <label>大会名（必須）</label>
+      <label>大会／練習名（必須）</label>
       <input type="text" id="evName" placeholder="ファイル読み込みで自動入力されます" />
     </div>
-    <div class="form-group">
-      <label>開催日</label>
-      <input type="text" id="evDate" placeholder="例: 2026/11/29" />
-    </div>
-    <div class="form-group">
-      <label>テレイン</label>
-      <input type="text" id="evTerrain" placeholder="例: 裏砂漠・奥山砂漠2026" />
+    <div class="form-row">
+      <div class="form-group">
+        <label>日程</label>
+        <input type="text" id="evDate" placeholder="例: 2026/11/29" />
+      </div>
+      <div class="form-group">
+        <label>テレイン</label>
+        <input type="text" id="evTerrain" placeholder="例: 裏砂漠・奥山砂漠2026" />
+      </div>
     </div>
 
     <button type="button" id="uploadBtn" class="upload-btn" disabled>Google Drive へ登録して解析画面を開く</button>
+  </div>
+
+  <!-- タブ2: ファイルなしで新規作成 -->
+  <div id="tab-manual" class="card">
+    <h2>大会・コースを手動で作成（.lxm なし）</h2>
+
+    <div class="form-group">
+      <label>大会／練習名（必須）</label>
+      <input type="text" id="mEvName" placeholder="例: 六甲台キャンパストレ" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>日程</label>
+        <input type="text" id="mEvDate" placeholder="例: 2026/12/20" />
+      </div>
+      <div class="form-group">
+        <label>テレイン</label>
+        <input type="text" id="mEvTerrain" placeholder="例: 神戸大学六甲台キャンパス" />
+      </div>
+    </div>
+
+    <div class="course-section">
+      <div class="course-head">
+        <span>コース情報</span>
+        <button type="button" id="addCourseBtn" class="secondary" style="padding:4px 10px; font-size:12px;">＋ コースを追加</button>
+      </div>
+      <table class="course-table">
+        <thead>
+          <tr>
+            <th>コース名（必須）</th>
+            <th style="width:110px;">距離 (m)</th>
+            <th style="width:110px;">登距離 (m)</th>
+            <th style="width:110px;">レッグ数（必須）</th>
+            <th style="width:54px;">削除</th>
+          </tr>
+        </thead>
+        <tbody id="courseBody"></tbody>
+      </table>
+      <div class="hint">※レッグ数は「△→1」から「最終C→◎」までの区間数（コントロール数＋1）を入力してください（2以上）。</div>
+    </div>
+
+    <button type="button" id="createManualBtn" class="upload-btn">この内容で登録して解析画面を開く</button>
   </div>
 </div>
 
@@ -93,12 +161,25 @@
   let parsedXmlText = "";
   let selectedFileName = "";
 
+  // 今日の日付を初期値にセット
+  const today = new Date();
+  const ymd = `${today.getFullYear()}/${String(today.getMonth() + 1).padStart(2, "0")}/${String(today.getDate()).padStart(2, "0")}`;
+  $("mEvDate").value = ymd;
+
   function setLoading(msg) {
     $("loadingBar").textContent = msg || "";
     $("loadingBar").style.display = msg ? "block" : "none";
   }
   function showError(msg) { $("errorBox").textContent = msg; $("errorBox").style.display = "block"; }
   function clearError() { $("errorBox").textContent = ""; $("errorBox").style.display = "none"; }
+  function escXml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+  }
 
   async function apiPost(payload) {
     const res = await fetch(GAS_URL, {
@@ -111,6 +192,18 @@
     return data;
   }
 
+  // --- タブ切り替え ---
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      clearError();
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".card").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      $("tab-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // --- タブ1: .lxm 読み込み ---
   function loadLocalFile(file) {
     if (!file) return;
     clearError();
@@ -137,7 +230,7 @@
         if (classCount === 0) throw new Error("クラス情報（<class>）が見つかりません。");
 
         parsedXmlText = text;
-        $("evName").value = ev?.getAttribute("name") \vert{}\vert{} file.name.replace(/\.lxm$/i, "");
+        $("evName").value = ev?.getAttribute("name") || file.name.replace(/\.lxm$/i, "");
         $("evDate").value = ev?.getAttribute("date") || "";
         $("evTerrain").value = ev?.getAttribute("terrain") || "";
         $("previewInfo").textContent = `読み込みOK: ${file.name}（${classCount}クラス検出）`;
@@ -154,3 +247,115 @@
   }
 
   $("fileInput").addEventListener("change", (e) => loadLocalFile(e.target.files[0]));
+  const dropArea = $("dropArea");
+  dropArea.addEventListener("dragover", (e) => { e.preventDefault(); dropArea.classList.add("dragover"); });
+  dropArea.addEventListener("dragleave", () => dropArea.classList.remove("dragover"));
+  dropArea.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropArea.classList.remove("dragover");
+    if (e.dataTransfer?.files?.[0]) loadLocalFile(e.dataTransfer.files[0]);
+  });
+
+  $("uploadBtn").addEventListener("click", async () => {
+    const event_name = $("evName").value.trim();
+    if (!parsedXmlText) return alert("先に .lxm ファイルを選択してください。");
+    if (!event_name) return alert("大会／練習名を入力してください。");
+
+    clearError();
+    $("uploadBtn").disabled = true;
+    setLoading(`「${event_name}」を Google Drive へアップロード中...`);
+    try {
+      const res = await apiPost({
+        action: "uploadLxm",
+        file_name: selectedFileName,
+        event_name,
+        date: $("evDate").value.trim(),
+        terrain: $("evTerrain").value.trim(),
+        xml_text: parsedXmlText
+      });
+      location.href = `viewer.html?event_id=${encodeURIComponent(res.event.event_id)}`;
+    } catch (err) {
+      showError("アップロードエラー: " + err.message);
+      $("uploadBtn").disabled = false;
+      setLoading("");
+    }
+  });
+
+  // --- タブ2: コース行の動的追加・削除 ---
+  function addCourseRow(name = "", length = "", climb = "", legs = "") {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="text" class="c-name" placeholder="例: L / M / S" value="${name}" /></td>
+      <td><input type="number" class="c-len" placeholder="例: 3500" min="0" value="${length}" /></td>
+      <td><input type="number" class="c-climb" placeholder="例: 120" min="0" value="${climb}" /></td>
+      <td><input type="number" class="c-legs" placeholder="例: 12" min="2" value="${legs}" /></td>
+      <td style="text-align:center;"><button type="button" class="danger c-del">×</button></td>
+    `;
+    tr.querySelector(".c-del").addEventListener("click", () => {
+      if ($("courseBody").children.length <= 1) return alert("コースは最低1つ必要です。");
+      tr.remove();
+    });
+    $("courseBody").appendChild(tr);
+  }
+
+  $("addCourseBtn").addEventListener("click", () => addCourseRow());
+  addCourseRow(); // 初期状態で1行表示
+
+  // --- タブ2: 空の .lxm を生成して登録 ---
+  $("createManualBtn").addEventListener("click", async () => {
+    clearError();
+    const event_name = $("mEvName").value.trim();
+    const date = $("mEvDate").value.trim();
+    const terrain = $("mEvTerrain").value.trim();
+    if (!event_name) return alert("大会／練習名を入力してください。");
+
+    const rows = Array.from($("courseBody").querySelectorAll("tr"));
+    const courses = [];
+    for (let i = 0; i < rows.length; i++) {
+      const name = rows[i].querySelector(".c-name").value.trim();
+      const length = rows[i].querySelector(".c-len").value.trim();
+      const climb = rows[i].querySelector(".c-climb").value.trim();
+      const legs = Number(rows[i].querySelector(".c-legs").value);
+
+      if (!name) return alert(`${i + 1}行目のコース名を入力してください。`);
+      if (!legs || legs < 2) return alert(`${i + 1}行目のレッグ数は2以上の数値を入力してください。`);
+      courses.push({ name, length, climb, controls: legs - 1 });
+    }
+
+    // LapCombat2互換の空.lxmを生成
+    const classesXml = courses.map((c, idx) =>
+      `<class name="${escXml(c.name)}" length="${escXml(c.length)}" climb="${escXml(c.climb)}" controls="${c.controls}" course="${idx + 1}" filename="${idx + 1}"/>`
+    ).join("");
+
+    const xmlText =
+      `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<lapcombat version="2.26" filedate="${escXml(ymd)}" type="application/x-lapcombat2">` +
+      `<meta/>` +
+      `<event name="${escXml(event_name)}" date="${escXml(date)}" terrain="${escXml(terrain)}"/>` +
+      `<classes>${classesXml}</classes>` +
+      `</lapcombat>`;
+
+    const fileName = `${date.replace(/\//g, "") || "manual"}_${event_name}.lxm`;
+
+    $("createManualBtn").disabled = true;
+    setLoading(`「${event_name}」を登録中...`);
+    try {
+      const res = await apiPost({
+        action: "uploadLxm",
+        file_name: fileName,
+        event_name,
+        date,
+        terrain,
+        xml_text: xmlText
+      });
+      location.href = `viewer.html?event_id=${encodeURIComponent(res.event.event_id)}`;
+    } catch (err) {
+      showError("登録エラー: " + err.message);
+      $("createManualBtn").disabled = false;
+      setLoading("");
+    }
+  });
+})();
+</script>
+</body>
+</html>
