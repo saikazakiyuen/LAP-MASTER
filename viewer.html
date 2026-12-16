@@ -25,14 +25,15 @@
     .status { margin-bottom: 8px; font-size: 12px; color: #455a64; display: flex; flex-wrap: wrap; gap: 14px; }
     .error { display: none; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; padding: 8px 12px; border-radius: 4px; margin-bottom: 8px; }
     .table-wrap { overflow: auto; max-height: calc(100vh - 180px); background: #fff; border: 1px solid #cfd8dc; }
-    table { border-collapse: separate; border-spacing: 0; width: max-content; font-variant-numeric: tabular-nums; }
-    th, td { border-right: 1px solid #e0e0e0; border-bottom: 1px solid #e0e0e0; padding: 4px 6px; white-space: nowrap; text-align: right; }
+    table.lap-table { border-collapse: separate; border-spacing: 0; width: max-content; font-variant-numeric: tabular-nums; }
+    table.lap-table th, table.lap-table td { border-right: 1px solid #e0e0e0; border-bottom: 1px solid #e0e0e0; padding: 4px 6px; white-space: nowrap; text-align: right; }
     .sticky-col { position: sticky; left: 0; z-index: 3; background: #eceff1; text-align: center; font-weight: 600; min-width: 125px; border-right: 2px solid #b0bec5; }
     tr.row-name th { position: sticky; top: 0; z-index: 2; background: #f5f5f5; text-align: center; min-width: 96px; }
     tr.row-name th.sticky-col { z-index: 4; background: #cfd8dc; }
     tr.row-sub th { background: #fafafa; text-align: center; font-weight: normal; font-size: 12px; }
     th.manual-runner { background: #e3f2fd !important; color: #1565c0; }
     td.manual-col { background: #f8fbff; }
+    td.invalid-lap { color: #90a4ae !important; }
     tr.sec-row td { background: #cfd8dc; font-weight: 700; text-align: left; padding: 5px 8px; }
     tr.sec-row td.sticky-col { background: #b0bec5; text-align: left; }
     td.best { background: #f8bbd0 !important; color: #880e4f; font-weight: 600; }
@@ -56,16 +57,29 @@
     /* モーダル */
     .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
     .modal-bg.open { display: flex; }
-    .modal { background: #fff; border-radius: 8px; width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; padding: 16px 20px; }
+    .modal { background: #fff; border-radius: 8px; width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto; padding: 16px 20px; }
     .modal h2 { margin: 0 0 10px; font-size: 15px; }
     .frow { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
     .frow label { display: flex; flex-direction: column; font-size: 12px; flex: 1; }
-    .bulk { width: 100%; height: 50px; font-family: monospace; font-size: 12px; margin-top: 4px; }
-    .lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 6px; margin: 10px 0; }
-    .lgrid label { display: flex; flex-direction: column; font-size: 11px; color: #455a64; }
-    .lgrid input { padding: 4px; font-family: monospace; }
+    .bulk-box { background: #f8fafc; border: 1px solid #e0e0e0; border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; font-size: 12px; }
+    .bulk { width: 100%; height: 42px; font-family: monospace; font-size: 12px; margin-top: 4px; padding: 4px; border: 1px solid #b0bec5; border-radius: 4px; }
     .mact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     #loadingBar { display: none; background: #e3f2fd; color: #0d47a1; padding: 6px 16px; font-size: 12px; border-bottom: 1px solid #90caf9; }
+
+    /* 双方向入力テーブル */
+    .input-table-wrap { max-height: 46vh; overflow-y: auto; border: 1px solid #cfd8dc; border-radius: 4px; }
+    table.input-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.input-table th { position: sticky; top: 0; z-index: 2; background: #eceff1; color: #37474f; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #b0bec5; text-align: center; }
+    table.input-table td { border-bottom: 1px solid #eceff1; padding: 4px 8px; text-align: center; vertical-align: middle; }
+    table.input-table tr.start-row td { background: #fff8e1; border-bottom: 2px solid #ffe082; font-weight: 600; }
+    table.input-table tr.invalid-row td { background: #f5f5f5; color: #90a4ae; }
+    .leg-name { font-weight: 600; color: #37474f; white-space: nowrap; }
+    .lap-inp { width: 88px; padding: 4px 6px; font-family: monospace; text-align: right; }
+    .cum-wrap { display: inline-flex; align-items: center; gap: 3px; }
+    .cum-min, .cum-sec { width: 48px; padding: 4px 5px; font-family: monospace; text-align: right; }
+    .input-err { border-color: #d32f2f !important; background: #ffebee !important; }
+    .inv-chk { transform: scale(1.15); cursor: pointer; }
+    .modal-hint { font-size: 11px; color: #607d8b; margin-top: 6px; line-height: 1.5; }
   </style>
 </head>
 <body>
@@ -129,12 +143,32 @@
       <label>氏名（必須）<input type="text" id="mName" placeholder="例: 鈴木 湊大" /></label>
       <label>所属<input type="text" id="mClub" placeholder="例: 神大OLK" /></label>
     </div>
-    <div style="font-size:12px;">
-      一括貼り付け（カンマ・スペース・改行区切りで MM:SS）
-      <textarea id="bulkInput" class="bulk" placeholder="09:47, 08:32, 17:40 ..."></textarea>
-      <button type="button" id="applyBulkBtn" class="secondary" style="margin-top:4px;font-size:11px;">下の欄に一括反映</button>
+
+    <details class="bulk-box">
+      <summary style="cursor:pointer; font-weight:600; color:#455a64;">ラップ一括貼り付け（任意）</summary>
+      <textarea id="bulkInput" class="bulk" placeholder="01:33, 00:22, 02:15 ...（カンマ・スペース・改行区切り）"></textarea>
+      <button type="button" id="applyBulkBtn" class="secondary" style="margin-top:4px;font-size:11px;">下のラップ欄に一括反映</button>
+    </details>
+
+    <div class="input-table-wrap">
+      <table class="input-table">
+        <thead>
+          <tr>
+            <th style="width:82px;">レッグ</th>
+            <th style="width:120px;">ラップタイム</th>
+            <th>累積時間（分：秒）</th>
+            <th style="width:86px;">不正(除外)</th>
+          </tr>
+        </thead>
+        <tbody id="legsTableBody"></tbody>
+      </table>
     </div>
-    <div class="lgrid" id="legsGrid"></div>
+    <div class="modal-hint">
+      ・ラップ（例: <code>93</code> または <code>1:33</code>）と累積時間（分：秒）は双方向で自動計算されます。<br>
+      ・GPXログの開始時刻とスタートにズレがある場合は、先頭の「スタート時」に経過時間を入力してください。<br>
+      ・「不正(除外)」にチェックを入れたレッグは計算・順位から除外され、記録は <b>MP</b> 扱いになります。
+    </div>
+
     <div class="mact">
       <button type="button" class="secondary" id="closeModalBtn">キャンセル</button>
       <button type="button" id="saveManualBtn">サーバーへ保存して再算出</button>
@@ -235,9 +269,9 @@
   }
 
   function parseSec(str) {
-    if (!str) return null;
+    if (str == null) return null;
     const s = String(str).trim();
-    if (!s || s === "X" || s === "-" || isNaN(Number(s.replace(/:/g, "")))) return null;
+    if (!s || s.toUpperCase() === "X" || s === "-" || isNaN(Number(s.replace(/:/g, "")))) return null;
     const p = s.split(":").map(Number);
     if (p.some(isNaN)) return null;
     if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
@@ -251,9 +285,29 @@
     const pad = (n) => String(n).padStart(2, "0");
     return (h > 0 || forceH) ? `${h}:${pad(m)}:${pad(r)}` : `${m}:${pad(r)}`;
   }
+  function fmtMinSecParts(sec) {
+    const s = Math.max(0, Math.round(sec));
+    return { m: String(Math.floor(s / 60)), s: String(s % 60).padStart(2, "0") };
+  }
   const legLbl = (i, n) => i === 0 ? "△→1" : (i === n - 1 ? `${i}→◎` : `${i}→${i + 1}`);
   const spLbl = (i, n) => i === n - 1 ? "→◎" : `→${i + 1}`;
   const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+  function buildRunnerFromRaw(uid, name, club, rawLaps, legCount) {
+    const paddedRaw = Array.from({ length: legCount }, (_, i) => rawLaps[i] === undefined ? null : rawLaps[i]);
+    // 計算用 laps は正の値のみ（負＝不正レッグ、null＝未通過は null として計算から除外）
+    const laps = paddedRaw.map((v) => (v != null && v > 0) ? v : null);
+    const hasMissOrInvalid = paddedRaw.some((v) => v == null || v <= 0);
+    const resSec = hasMissOrInvalid ? null : laps.reduce((a, b) => a + b, 0);
+    return {
+      uid, name, club: club || "-",
+      resultStr: hasMissOrInvalid ? "MP" : fmtSec(resSec, true),
+      resultSec: resSec,
+      laps,
+      rawLaps: paddedRaw,
+      isManual: true
+    };
+  }
 
   function parseLxm(xmlText, manualLaps) {
     const parser = new DOMParser();
@@ -289,23 +343,27 @@
         const resStr = rEl.getAttribute("result") || "";
         return {
           uid: `orig_${idx}`, name: rEl.getAttribute("name") || "", club: rEl.getAttribute("club") || "",
-          resultStr: resStr, resultSec: parseSec(resStr), laps, isManual: false
+          resultStr: resStr, resultSec: parseSec(resStr), laps, rawLaps: [...laps], isManual: false
         };
       });
 
-      manualLaps.filter((m) => m.class_name === clsName).forEach((m) => {
-        const laps = (m.laps || []).map((v) => (v == null ? null : Number(v)));
-        if (laps.length > maxLeg) maxLeg = laps.length;
-        const hasMiss = laps.length < maxLeg || laps.some((v) => v == null);
-        const resSec = hasMiss ? null : laps.reduce((a, b) => a + b, 0);
-        runners.push({
-          uid: m.lap_id, name: m.name, club: m.club || "-",
-          resultStr: hasMiss ? "MP" : fmtSec(resSec, true), resultSec: resSec,
-          laps, isManual: true
-        });
+      const classManuals = manualLaps.filter((m) => m.class_name === clsName);
+      classManuals.forEach((m) => {
+        if ((m.laps || []).length > maxLeg) maxLeg = m.laps.length;
       });
 
-      runners.forEach((r) => { for (let i = 0; i < maxLeg; i++) if (r.laps[i] === undefined) r.laps[i] = null; });
+      classManuals.forEach((m) => {
+        const raw = (m.laps || []).map((v) => (v == null ? null : Number(v)));
+        runners.push(buildRunnerFromRaw(m.lap_id, m.name, m.club, raw, maxLeg));
+      });
+
+      runners.forEach((r) => {
+        for (let i = 0; i < maxLeg; i++) {
+          if (r.laps[i] === undefined) r.laps[i] = null;
+          if (r.rawLaps[i] === undefined) r.rawLaps[i] = null;
+        }
+      });
+
       return {
         name: clsName, length: cEl.getAttribute("length") || "",
         climb: cEl.getAttribute("climb") || "", controls, legCount: maxLeg, runners
@@ -398,7 +456,7 @@
       <span>理想(元): <b>${fmtSec(origM.idealTotal, true)}</b> / 理想(再算出): <b>${fmtSec(recalcM.idealTotal, true)}</b></span>
     `;
 
-    let h = "<table>";
+    let h = `<table class="lap-table">`;
     h += `<tr class="row-name"><th class="sticky-col">氏名</th>` + runners.map((r) =>
       `<th class="${r.isManual ? "manual-runner" : ""}">${esc(r.name)}${
         r.isManual
@@ -414,7 +472,13 @@
     h += `<tr class="sec-row"><td class="sticky-col">ラップタイム</td><td colspan="${runners.length}"></td></tr>`;
     for (let li = 0; li < n; li++) {
       h += `<tr><td class="sticky-col">${legLbl(li, n)}</td>` + runners.map((r, ri) => {
-        const l = r.laps[li], k = legRanks[li].get(ri);
+        const raw = r.rawLaps[li];
+        const l = r.laps[li];
+        if (raw != null && raw < 0) {
+          const c = ["invalid-lap", r.isManual ? "manual-col" : ""].filter(Boolean).join(" ");
+          return `<td class="${c}" title="不正レッグ（計算除外）">× ${fmtSec(Math.abs(raw), false)}</td>`;
+        }
+        const k = legRanks[li].get(ri);
         const c = [k === 1 ? "best" : "", r.isManual ? "manual-col" : ""].filter(Boolean).join(" ");
         return `<td class="${c}">${l == null ? "×" : `<span class="rk">${k})</span>${fmtSec(l, false)}`}</td>`;
       }).join("") + "</tr>";
@@ -451,6 +515,7 @@
     h += "</table>";
     $("tableWrap").innerHTML = h;
 
+    // 手動ラップ削除
     $("tableWrap").querySelectorAll("button[data-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!confirm("この手動ラップをサーバーから削除しますか？")) return;
@@ -468,25 +533,208 @@
       });
     });
 
+    // 手動ラップ修正
     $("tableWrap").querySelectorAll("button[data-edit]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const lapId = btn.getAttribute("data-edit");
         const target = cls.runners.find((r) => r.uid === lapId);
         if (!target) return;
-
-        state.editingLapId = lapId;
-        $("modalClassName").textContent = `${cls.name} - 修正`;
-        $("mName").value = target.name;
-        $("mClub").value = target.club === "-" ? "" : target.club;
-        $("bulkInput").value = "";
-        $("legsGrid").innerHTML = Array.from({ length: cls.legCount }, (_, i) => {
-          const val = target.laps[i] != null ? fmtSec(target.laps[i], false) : "X";
-          return `<label>${legLbl(i, cls.legCount)}<input type="text" data-leg="${i}" value="${val}" /></label>`;
-        }).join("");
-        $("saveManualBtn").textContent = "修正を保存して再算出";
-        $("manualModal").classList.add("open");
+        openManualModal(cls, target);
       });
     });
+  }
+
+  // --- 手動入力モーダル（双方向自動計算＋不正チェック） ---
+  function getCumSecFromInputs(minInp, secInp) {
+    const ms = minInp.value.trim();
+    const ss = secInp.value.trim();
+    if (ms === "" && ss === "") return null;
+    const m = ms === "" ? 0 : Number(ms);
+    const s = ss === "" ? 0 : Number(ss);
+    if (isNaN(m) || isNaN(s) || m < 0 || s < 0) return NaN;
+    return m * 60 + s;
+  }
+
+  function setCumInputs(minInp, secInp, sec) {
+    minInp.classList.remove("input-err");
+    secInp.classList.remove("input-err");
+    if (sec == null || !isFinite(sec)) {
+      minInp.value = "";
+      secInp.value = "";
+      return;
+    }
+    const parts = fmtMinSecParts(sec);
+    minInp.value = parts.m;
+    secInp.value = parts.s;
+  }
+
+  function openManualModal(cls, editTarget) {
+    state.editingLapId = editTarget ? editTarget.uid : null;
+    $("modalClassName").textContent = editTarget ? `${cls.name} - 修正` : cls.name;
+    $("mName").value = editTarget ? editTarget.name : "";
+    $("mClub").value = editTarget && editTarget.club !== "-" ? editTarget.club : "";
+    $("bulkInput").value = "";
+    $("saveManualBtn").textContent = editTarget ? "修正を保存して再算出" : "サーバーへ保存して再算出";
+
+    const n = cls.legCount;
+    let html = `
+      <tr class="start-row">
+        <td>スタート時</td>
+        <td style="font-size:11px; color:#607d8b; font-weight:normal;">開始オフセット</td>
+        <td>
+          <span class="cum-wrap">
+            <input type="text" inputmode="numeric" id="startMin" class="cum-min" value="0" />
+            <span>:</span>
+            <input type="text" inputmode="numeric" id="startSec" class="cum-sec" value="00" />
+          </span>
+        </td>
+        <td style="color:#90a4ae;">—</td>
+      </tr>
+    `;
+
+    for (let i = 0; i < n; i++) {
+      html += `
+        <tr data-row-leg="${i}">
+          <td class="leg-name">${legLbl(i, n)}</td>
+          <td><input type="text" class="lap-inp" data-leg="${i}" placeholder="0:00" /></td>
+          <td>
+            <span class="cum-wrap">
+              <input type="text" inputmode="numeric" class="cum-min" data-cmin="${i}" placeholder="分" />
+              <span>:</span>
+              <input type="text" inputmode="numeric" class="cum-sec" data-csec="${i}" placeholder="秒" />
+            </span>
+          </td>
+          <td><input type="checkbox" class="inv-chk" data-inv="${i}" title="不正レッグとして計算除外" /></td>
+        </tr>
+      `;
+    }
+    $("legsTableBody").innerHTML = html;
+
+    const startMin = $("startMin");
+    const startSec = $("startSec");
+    const lapInps = Array.from($("legsTableBody").querySelectorAll("input.lap-inp"));
+    const cMinInps = Array.from($("legsTableBody").querySelectorAll("input.cum-min[data-cmin]"));
+    const cSecInps = Array.from($("legsTableBody").querySelectorAll("input.cum-sec[data-csec]"));
+    const invChks = Array.from($("legsTableBody").querySelectorAll("input.inv-chk"));
+
+    function getStartSec() {
+      const v = getCumSecFromInputs(startMin, startSec);
+      return (v == null || isNaN(v)) ? 0 : v;
+    }
+
+    function getPrevCum(idx) {
+      if (idx === 0) return getStartSec();
+      return getCumSecFromInputs(cMinInps[idx - 1], cSecInps[idx - 1]);
+    }
+
+    // ラップ欄変更 → その行以降の累積時間を再計算
+    function recalcCumFrom(startIdx) {
+      let prev = getPrevCum(startIdx);
+      for (let i = startIdx; i < n; i++) {
+        const lap = parseSec(lapInps[i].value);
+        lapInps[i].classList.remove("input-err");
+        if (prev != null && !isNaN(prev) && lap != null && lap > 0) {
+          const cur = prev + lap;
+          setCumInputs(cMinInps[i], cSecInps[i], cur);
+          prev = cur;
+        } else {
+          setCumInputs(cMinInps[i], cSecInps[i], null);
+          prev = null;
+        }
+      }
+    }
+
+    // 累積欄変更 → その行のラップと次の行のラップを再計算
+    function recalcLapAt(idx) {
+      const cur = getCumSecFromInputs(cMinInps[idx], cSecInps[idx]);
+      const prev = getPrevCum(idx);
+      cMinInps[idx].classList.remove("input-err");
+      cSecInps[idx].classList.remove("input-err");
+      lapInps[idx].classList.remove("input-err");
+
+      if (cur == null) {
+        lapInps[idx].value = "";
+      } else if (isNaN(cur)) {
+        cMinInps[idx].classList.add("input-err");
+        cSecInps[idx].classList.add("input-err");
+        lapInps[idx].value = "";
+      } else if (prev != null && !isNaN(prev)) {
+        const diff = cur - prev;
+        if (diff > 0) {
+          lapInps[idx].value = fmtSec(diff, false);
+        } else {
+          cMinInps[idx].classList.add("input-err");
+          cSecInps[idx].classList.add("input-err");
+          lapInps[idx].value = "";
+        }
+      }
+
+      // 次の行の累積が入力済みなら、次の行のラップも再計算
+      if (idx + 1 < n) {
+        const nextCur = getCumSecFromInputs(cMinInps[idx + 1], cSecInps[idx + 1]);
+        cMinInps[idx + 1].classList.remove("input-err");
+        cSecInps[idx + 1].classList.remove("input-err");
+        if (nextCur != null && !isNaN(nextCur) && cur != null && !isNaN(cur)) {
+          const nextDiff = nextCur - cur;
+          if (nextDiff > 0) {
+            lapInps[idx + 1].value = fmtSec(nextDiff, false);
+          } else {
+            cMinInps[idx + 1].classList.add("input-err");
+            cSecInps[idx + 1].classList.add("input-err");
+            lapInps[idx + 1].value = "";
+          }
+        }
+      }
+    }
+
+    // スタート時変更時の連動
+    function onStartChange() {
+      const firstCum = getCumSecFromInputs(cMinInps[0], cSecInps[0]);
+      if (firstCum != null) {
+        recalcLapAt(0);
+      } else if (lapInps[0] && lapInps[0].value.trim() !== "") {
+        recalcCumFrom(0);
+      }
+    }
+
+    startMin.addEventListener("input", onStartChange);
+    startSec.addEventListener("input", onStartChange);
+
+    for (let i = 0; i < n; i++) {
+      lapInps[i].addEventListener("input", () => recalcCumFrom(i));
+      cMinInps[i].addEventListener("input", () => recalcLapAt(i));
+      cSecInps[i].addEventListener("input", () => recalcLapAt(i));
+      invChks[i].addEventListener("change", () => {
+        const tr = invChks[i].closest("tr");
+        if (tr) tr.classList.toggle("invalid-row", invChks[i].checked);
+      });
+    }
+
+    // 修正時は既存データを復元
+    if (editTarget) {
+      for (let i = 0; i < n; i++) {
+        const raw = editTarget.rawLaps[i];
+        if (raw != null && raw < 0) {
+          lapInps[i].value = fmtSec(Math.abs(raw), false);
+          invChks[i].checked = true;
+          invChks[i].closest("tr")?.classList.add("invalid-row");
+        } else if (raw != null && raw > 0) {
+          lapInps[i].value = fmtSec(raw, false);
+        } else {
+          lapInps[i].value = "X";
+        }
+      }
+      recalcCumFrom(0);
+    }
+
+    // 一括反映ボタン用に参照を保持
+    $("applyBulkBtn").onclick = () => {
+      const toks = $("bulkInput").value.trim().split(/[\s,、\t]+/).filter(Boolean);
+      lapInps.forEach((inp, i) => { if (toks[i] !== undefined) inp.value = toks[i]; });
+      recalcCumFrom(0);
+    };
+
+    $("manualModal").classList.add("open");
   }
 
   function buildMergedCsvText(cls) {
@@ -523,32 +771,31 @@
 
   $("eventSelect").addEventListener("change", (e) => loadEvent(e.target.value));
   $("classSelect").addEventListener("change", (e) => { state.selectedIdx = Number(e.target.value); renderClass(state.selectedIdx); });
-
-  $("addManualBtn").addEventListener("click", () => {
-    const cls = state.classes[state.selectedIdx];
-    state.editingLapId = null;
-    $("modalClassName").textContent = cls.name;
-    $("mName").value = ""; $("mClub").value = ""; $("bulkInput").value = "";
-    $("legsGrid").innerHTML = Array.from({ length: cls.legCount }, (_, i) =>
-      `<label>${legLbl(i, cls.legCount)}<input type="text" data-leg="${i}" placeholder="00:00" /></label>`
-    ).join("");
-    $("saveManualBtn").textContent = "サーバーへ保存して再算出";
-    $("manualModal").classList.add("open");
-  });
-
-  $("applyBulkBtn").addEventListener("click", () => {
-    const toks = $("bulkInput").value.trim().split(/[\s,、\t]+/).filter(Boolean);
-    $("legsGrid").querySelectorAll("input[data-leg]").forEach((inp, i) => { if (toks[i]) inp.value = toks[i]; });
-  });
+  $("addManualBtn").addEventListener("click", () => openManualModal(state.classes[state.selectedIdx], null));
+  $("closeModalBtn").addEventListener("click", () => $("manualModal").classList.remove("open"));
 
   $("saveManualBtn").addEventListener("click", async () => {
     const cls = state.classes[state.selectedIdx];
     const name = $("mName").value.trim();
     if (!name) return alert("氏名を入力してください。");
-    const laps = Array.from($("legsGrid").querySelectorAll("input[data-leg]")).map((inp) => parseSec(inp.value));
-    const hasMiss = laps.some((v) => v == null);
-    const resSec = hasMiss ? null : laps.reduce((a, b) => a + b, 0);
-    const resultStr = hasMiss ? "MP" : fmtSec(resSec, true);
+
+    if ($("legsTableBody").querySelector(".input-err")) {
+      return alert("累積時間の入力に誤り（直前より小さい値など）があります。赤枠の箇所を確認してください。");
+    }
+
+    const lapInps = Array.from($("legsTableBody").querySelectorAll("input.lap-inp"));
+    const invChks = Array.from($("legsTableBody").querySelectorAll("input.inv-chk"));
+
+    // 不正チェックが付いたレッグはマイナス値で保存
+    const rawLaps = lapInps.map((inp, i) => {
+      const sec = parseSec(inp.value);
+      if (sec == null || sec <= 0) return null;
+      return invChks[i].checked ? -sec : sec;
+    });
+
+    const hasMissOrInvalid = rawLaps.some((v) => v == null || v <= 0);
+    const resSec = hasMissOrInvalid ? null : rawLaps.reduce((a, b) => a + b, 0);
+    const resultStr = hasMissOrInvalid ? "MP" : fmtSec(resSec, true);
     const club = $("mClub").value.trim() || "-";
 
     setLoading(state.editingLapId ? "修正内容をサーバーへ保存中..." : "手動ラップをスプレッドシートへ保存中...");
@@ -557,24 +804,20 @@
         await apiPost({
           action: "updateManualLap",
           lap_id: state.editingLapId,
-          name, club, result_str: resultStr, laps
+          name, club, result_str: resultStr, laps: rawLaps
         });
-        const target = cls.runners.find((r) => r.uid === state.editingLapId);
-        if (target) {
-          target.name = name; target.club = club;
-          target.resultStr = resultStr; target.resultSec = resSec; target.laps = laps;
+        const idx = cls.runners.findIndex((r) => r.uid === state.editingLapId);
+        if (idx >= 0) {
+          cls.runners[idx] = buildRunnerFromRaw(state.editingLapId, name, club, rawLaps, cls.legCount);
         }
       } else {
         const res = await apiPost({
           action: "addManualLap",
           event_id: state.currentEventId,
           class_name: cls.name,
-          name, club, result_str: resultStr, laps
+          name, club, result_str: resultStr, laps: rawLaps
         });
-        cls.runners.push({
-          uid: res.lap.lap_id, name, club: res.lap.club,
-          resultStr, resultSec: resSec, laps, isManual: true
-        });
+        cls.runners.push(buildRunnerFromRaw(res.lap.lap_id, name, res.lap.club, rawLaps, cls.legCount));
       }
       state.editingLapId = null;
       $("manualModal").classList.remove("open");
@@ -585,8 +828,6 @@
       setLoading("");
     }
   });
-
-  $("closeModalBtn").addEventListener("click", () => $("manualModal").classList.remove("open"));
 })();
 </script>
 </body>
