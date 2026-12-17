@@ -72,14 +72,14 @@
     .modal { background: #fff; border-radius: 8px; width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto; padding: 16px 20px; }
     .modal h2 { margin: 0 0 10px; font-size: 15px; }
     .frow { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; align-items: flex-end; }
-    .frow label { display: flex; flex-direction: column; font-size: 12px; flex: 1; min-width: 140px; }
+    .frow label { display: flex; flex-direction: column; font-size: 12px; flex: 1; min-width: 130px; }
     .bulk-box { background: #f8fafc; border: 1px solid #e0e0e0; border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; font-size: 12px; }
     .bulk { width: 100%; height: 42px; font-family: monospace; font-size: 12px; margin-top: 4px; padding: 4px; border: 1px solid #b0bec5; border-radius: 4px; }
     .mact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     #loadingBar { display: none; background: #e3f2fd; color: #0d47a1; padding: 6px 16px; font-size: 12px; border-bottom: 1px solid #90caf9; }
 
     /* 双方向入力テーブル & コース編集テーブル */
-    .input-table-wrap { max-height: 46vh; overflow-y: auto; border: 1px solid #cfd8dc; border-radius: 4px; }
+    .input-table-wrap { max-height: 44vh; overflow-y: auto; border: 1px solid #cfd8dc; border-radius: 4px; }
     table.input-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     table.input-table th { position: sticky; top: 0; z-index: 2; background: #eceff1; color: #37474f; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #b0bec5; text-align: center; }
     table.input-table td { border-bottom: 1px solid #eceff1; padding: 4px 8px; text-align: center; vertical-align: middle; }
@@ -194,6 +194,12 @@
       <label>所属<input type="text" id="mClub" placeholder="例: 神大OLK" /></label>
       <button type="button" id="toggleOtherRunnerBtn" class="secondary" style="height:30px; font-size:12px; white-space:nowrap;">利用者以外の競技者を登録</button>
     </div>
+    <div class="frow">
+      <label style="max-width:260px;">
+        記録（任意：運営責の通過扱い時のみ入力）
+        <input type="text" id="mResult" placeholder="空欄なら全レッグ合計を自動算出" />
+      </label>
+    </div>
 
     <details class="bulk-box">
       <summary style="cursor:pointer; font-weight:600; color:#455a64;">ラップ一括貼り付け（任意）</summary>
@@ -216,8 +222,9 @@
     </div>
     <div class="modal-hint">
       ・ラップ（例: <code>93</code> または <code>1:33</code>）と累積時間（分：秒）は双方向で自動計算されます。<br>
-      ・GPXログの開始時刻とスタートにズレがある場合は、先頭の「スタート時」に経過時間を入力してください。<br>
-      ・「不正(除外)」にチェックを入れたレッグは計算・順位から除外され、記録は <b>MP</b> 扱いになります。
+      ・<b>途中からのログ</b>：取れなかった区間は空欄のまま、取れた区間だけ入力すれば比較可能です（記録は <b>参考</b> 表示）。<br>
+      ・<b>運営責の不通過</b>：該当レッグを空欄にし、上の「記録（任意）」に最終タイムを入れると<b>完走（順位あり）</b>になります。<br>
+      ・<b>不正(除外)</b>：チェックを入れたレッグは計算・順位から除外され、記録は <b>MP</b> 扱いになります。
     </div>
 
     <div class="mact">
@@ -305,7 +312,6 @@
     return data;
   }
 
-  // ログイン ⇔ 利用申請 切り替え
   $("toReqLink").addEventListener("click", () => {
     $("loginView").style.display = "none";
     $("reqView").style.display = "block";
@@ -370,11 +376,8 @@
   $("authKeyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryLogin($("authKeyInput").value); });
   $("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem("lc_auth_key"); location.reload(); });
 
-  if (state.authKey) {
-    tryLogin(state.authKey);
-  } else {
-    $("authOverlay").style.display = "flex";
-  }
+  if (state.authKey) tryLogin(state.authKey);
+  else $("authOverlay").style.display = "flex";
 
   async function loadEventList() {
     clearError();
@@ -411,7 +414,7 @@
   function parseSec(str) {
     if (str == null) return null;
     const s = String(str).trim();
-    if (!s || s.toUpperCase() === "X" || s === "-" || isNaN(Number(s.replace(/:/g, "")))) return null;
+    if (!s || s.toUpperCase() === "X" || s === "-" || s === "MP" || s === "参考" || isNaN(Number(s.replace(/:/g, "")))) return null;
     const p = s.split(":").map(Number);
     if (p.some(isNaN)) return null;
     if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
@@ -433,15 +436,47 @@
   const spLbl = (i, n) => i === n - 1 ? "→◎" : `→${i + 1}`;
   const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
-  function buildRunnerFromRaw(uid, name, club, rawLaps, legCount, isMine) {
+  // 手動ラップからランナーオブジェクトを生成（途中ログ＝参考、運営責手入力記録＝完走、不正＝MP）
+  function buildRunnerFromRaw(uid, name, club, rawLaps, legCount, isMine, savedResultStr) {
     const paddedRaw = Array.from({ length: legCount }, (_, i) => rawLaps[i] === undefined ? null : rawLaps[i]);
     const laps = paddedRaw.map((v) => (v != null && v > 0) ? v : null);
-    const hasMissOrInvalid = paddedRaw.some((v) => v == null || v <= 0);
-    const resSec = hasMissOrInvalid ? null : laps.reduce((a, b) => a + b, 0);
+    const hasInvalid = paddedRaw.some((v) => v != null && v < 0);
+    const hasMiss = paddedRaw.some((v) => v == null || v === 0);
+    const manualSec = parseSec(savedResultStr);
+
+    let resSec = null;
+    let resultStr = "参考";
+    let isManualResult = false;
+
+    if (hasInvalid) {
+      resSec = null;
+      resultStr = "MP";
+    } else if (!hasMiss) {
+      const sumSec = laps.reduce((a, b) => a + b, 0);
+      if (manualSec != null && manualSec > 0 && manualSec !== sumSec) {
+        resSec = manualSec;
+        resultStr = fmtSec(manualSec, true);
+        isManualResult = true;
+      } else {
+        resSec = sumSec;
+        resultStr = fmtSec(sumSec, true);
+      }
+    } else if (manualSec != null && manualSec > 0) {
+      // 欠損レッグがあるが運営責等で公式記録が入力されている → 完走扱い
+      resSec = manualSec;
+      resultStr = fmtSec(manualSec, true);
+      isManualResult = true;
+    } else {
+      // 途中ログなど
+      resSec = null;
+      resultStr = "参考";
+    }
+
     return {
       uid, name, club: club || "-",
-      resultStr: hasMissOrInvalid ? "MP" : fmtSec(resSec, true),
+      resultStr,
       resultSec: resSec,
+      isManualResult,
       laps,
       rawLaps: paddedRaw,
       isManual: true,
@@ -483,7 +518,8 @@
         const resStr = rEl.getAttribute("result") || "";
         return {
           uid: `orig_${idx}`, name: rEl.getAttribute("name") || "", club: rEl.getAttribute("club") || "",
-          resultStr: resStr, resultSec: parseSec(resStr), laps, rawLaps: [...laps], isManual: false, isMine: false
+          resultStr: resStr, resultSec: parseSec(resStr), isManualResult: false,
+          laps, rawLaps: [...laps], isManual: false, isMine: false
         };
       });
 
@@ -491,7 +527,7 @@
       classManuals.forEach((m) => { if ((m.laps || []).length > maxLeg) maxLeg = m.laps.length; });
       classManuals.forEach((m) => {
         const raw = (m.laps || []).map((v) => (v == null ? null : Number(v)));
-        runners.push(buildRunnerFromRaw(m.lap_id, m.name, m.club, raw, maxLeg, m.is_mine));
+        runners.push(buildRunnerFromRaw(m.lap_id, m.name, m.club, raw, maxLeg, m.is_mine, m.result_str));
       });
 
       runners.forEach((r) => {
@@ -864,8 +900,10 @@
       $("mClub").readOnly = false;
       $("mName").value = editTarget.name;
       $("mClub").value = editTarget.club === "-" ? "" : editTarget.club;
+      $("mResult").value = editTarget.isManualResult ? editTarget.resultStr : "";
     } else {
       $("toggleOtherRunnerBtn").style.display = "inline-block";
+      $("mResult").value = "";
       setRunnerInputMode(false);
     }
 
@@ -999,7 +1037,7 @@
         } else if (raw != null && raw > 0) {
           lapInps[i].value = fmtSec(raw, false);
         } else {
-          lapInps[i].value = "X";
+          lapInps[i].value = "";
         }
       }
       recalcCumFrom(0);
@@ -1019,7 +1057,7 @@
       ["class", "name", "club", "source", "result", ...Array.from({ length: cls.legCount }, (_, i) => `leg_${i + 1}`)],
       ...cls.runners.map((r) => [
         cls.name, r.name, r.club, r.isManual ? "manual" : "lxm",
-        r.resultSec != null ? fmtSec(r.resultSec, true) : (r.resultStr || "MP"),
+        r.resultSec != null ? fmtSec(r.resultSec, true) : (r.resultStr || "参考"),
         ...r.laps.map((v) => v != null ? fmtSec(v, true) : "X")
       ])
     ];
@@ -1055,6 +1093,12 @@
       return alert("累積時間の入力に誤り（直前より小さい値など）があります。赤枠の箇所を確認してください。");
     }
 
+    const manualResultRaw = $("mResult").value.trim();
+    const manualResultSec = parseSec(manualResultRaw);
+    if (manualResultRaw !== "" && (manualResultSec == null || manualResultSec <= 0)) {
+      return alert("記録（任意）の形式が正しくありません。（例: 15:30 または 0:15:30）");
+    }
+
     const lapInps = Array.from($("legsTableBody").querySelectorAll("input.lap-inp"));
     const invChks = Array.from($("legsTableBody").querySelectorAll("input.inv-chk"));
     const rawLaps = lapInps.map((inp, i) => {
@@ -1063,9 +1107,19 @@
       return invChks[i].checked ? -sec : sec;
     });
 
-    const hasMissOrInvalid = rawLaps.some((v) => v == null || v <= 0);
-    const resSec = hasMissOrInvalid ? null : rawLaps.reduce((a, b) => a + b, 0);
-    const resultStr = hasMissOrInvalid ? "MP" : fmtSec(resSec, true);
+    const hasInvalid = rawLaps.some((v) => v != null && v < 0);
+    const hasMiss = rawLaps.some((v) => v == null || v === 0);
+
+    let resultStr = "参考";
+    if (hasInvalid) {
+      resultStr = "MP";
+    } else if (manualResultSec != null && manualResultSec > 0) {
+      resultStr = fmtSec(manualResultSec, true);
+    } else if (!hasMiss) {
+      const sumSec = rawLaps.reduce((a, b) => a + b, 0);
+      resultStr = fmtSec(sumSec, true);
+    }
+
     const club = $("mClub").value.trim() || "-";
 
     setLoading(state.editingLapId ? "修正内容をサーバーへ保存中..." : "手動ラップをスプレッドシートへ保存中...");
@@ -1078,7 +1132,7 @@
         });
         const idx = cls.runners.findIndex((r) => r.uid === state.editingLapId);
         if (idx >= 0) {
-          cls.runners[idx] = buildRunnerFromRaw(state.editingLapId, name, club, rawLaps, cls.legCount, res.lap.is_mine);
+          cls.runners[idx] = buildRunnerFromRaw(state.editingLapId, name, club, rawLaps, cls.legCount, res.lap.is_mine, resultStr);
         }
       } else {
         const res = await apiPost({
@@ -1087,7 +1141,7 @@
           class_name: cls.name,
           name, club, result_str: resultStr, laps: rawLaps
         });
-        cls.runners.push(buildRunnerFromRaw(res.lap.lap_id, name, res.lap.club, rawLaps, cls.legCount, true));
+        cls.runners.push(buildRunnerFromRaw(res.lap.lap_id, name, res.lap.club, rawLaps, cls.legCount, true, resultStr));
       }
       state.editingLapId = null;
       $("manualModal").classList.remove("open");
@@ -1102,5 +1156,3 @@
 </script>
 </body>
 </html>
-
-
